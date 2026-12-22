@@ -3,6 +3,7 @@
 aside{width:340px}main{flex:1;min-width:480px}input,button{font:inherit;padding:9px;margin:3px 0;border-radius:6px;border:0}
 .wide{width:100%;box-sizing:border-box;text-align:left}h3{margin:16px 0 4px;color:#00ff85;font-size:14px}
 #view{aspect-ratio:16/9;width:100%;border:1px solid #fff5;background:#333}small{color:#bbb}.row{display:flex;gap:4px}.row button:last-child{white-space:nowrap}
+details{margin:10px 0}summary{cursor:pointer;font-weight:700}#hooks div{margin:4px 0}#hooks input{width:70%}
 </style>
 <aside><input type="date" id="date"> <button id="find">Find kampe</button>
 <input class="wide" id="q" placeholder="Søg på et hold, fx Madrid"><div id="list"></div></aside>
@@ -12,6 +13,14 @@ aside{width:340px}main{flex:1;min-width:480px}input,button{font:inherit;padding:
 <p>Dit ur: <input id="clock" value="64:20" size="6"> <button id="set">Sæt uret</button> <button data-a="-60">−1 min.</button> <button data-a="60">+1 min.</button> <button data-a="auto">Følg ESPN igen</button></p>
 <p><label><input type="checkbox" id="only"> Kun scorebjælke (uden baggrund og lineups)</label></p>
 <p>Forsinkelse (sek.) <input type="number" id="delay" value="0" min="0" size="4"> Mit bud <input id="pred" value="0 - 0" size="6"></p>
+<details open><summary>Auto-mode og visning</summary>
+<p><label><input type="checkbox" id="auto" checked> Auto-mode: mål, kort og udskiftninger kommer af sig selv</label></p>
+<p>Scoreboard <select id="board"><option value="tv">TV-bjælke</option><option value="fc">FC-boks</option><option value="uefa">UEFA-stribe</option></select>
+ Statistik <select id="stsel"><option value="panel">Panel i pausen</option><option value="strip">Linje under scoren</option><option value="off">Fra</option></select></p></details>
+<details><summary>Udseende</summary><p>Skrifttype <select id="font"></select>
+ <label><input type="checkbox" id="ol"> Outline</label> <input type="color" id="oc" value="#000000"> tykkelse <input type="number" id="ow" min="1" max="6" value="2" style="width:50px"></p>
+<p id="cols"></p><button id="resetlook">Nulstil udseende</button></details>
+<details><summary>Stream Deck</summary><small>Opret en "Website"-handling pr. knap, indsæt adressen, og sæt flueben ved "Access in background" (ellers brug plugin'et Web Requests). Del ikke adresserne.</small><div id="hooks"></div></details>
 <small>Dit eget OBS-link (browserkilde, 1920×1080, del det ikke): <span id="link"></span></small></main>
 <script src="config.js"></script>
 <script>
@@ -50,12 +59,48 @@ $('date').value=new Date().toLocaleDateString('sv-SE');
 $('find').onclick=find;$('no2').onclick=()=>{post({league2:'',match2:''});$('now2').textContent='Ingen 2. kamp.'};$('only').onchange=()=>post({only:$('only').checked});$('set').onclick=()=>post({action:'set:'+$('clock').value});$('q').oninput=show;
 $('delay').onchange=()=>post({delay:+$('delay').value});$('pred').onchange=()=>post({pred:$('pred').value});
 document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>post({action:b.dataset.a}));
+const FONTS=['Barlow Condensed','Oswald','Bebas Neue','Anton','Teko','Rajdhani','Montserrat','Roboto Condensed'];
+const COL=[['tx','Tekst'],['bar','Scorebjælke'],['ac','Accent'],['b1','Baggrund 1'],['b2','Baggrund 2']];
+let L={}, HOOK='';
+$('font').replaceChildren(...FONTS.map(f=>new Option(f,f)));
+const saveLook=()=>post({look:L});
+$('font').onchange=()=>{L.font=$('font').value;saveLook()};
+$('ol').onchange=()=>{L.ol=$('ol').checked;saveLook()};
+$('oc').oninput=()=>{L.oc=$('oc').value;saveLook()};
+$('ow').onchange=()=>{L.ow=+$('ow').value;saveLook()};
+for(const [k,name] of COL){
+  const lab=el('label',name+' '),i=document.createElement('input');i.type='color';i.id='c_'+k;i.value='#888888';
+  i.oninput=()=>{L[k]=i.value;saveLook()};lab.append(i,' ');$('cols').append(lab);
+}
+$('resetlook').onclick=()=>{L={};fillLook();saveLook()};
+function fillLook(){
+  $('font').value=L.font||FONTS[0];$('ol').checked=!!L.ol;$('oc').value=L.oc||'#000000';$('ow').value=L.ow||2;
+  for(const [k] of COL)$('c_'+k).value=L[k]||'#888888';
+}
+$('auto').onchange=()=>post({auto:$('auto').checked});
+$('board').onchange=()=>post({board:$('board').value});
+$('stsel').onchange=()=>post({stats:$('stsel').value});
+function hooks(){
+  const list=[['1','Start 1. halvleg (kickoff)'],['2','Start 2. halvleg'],['HT','Pause (HT)'],['FT','Slut (FT)'],['h','Mål hjemme'],['a','Mål ude'],['undo','Fjern sidste mål'],['toggle-auto','Auto-mode til/fra']];
+  $('hooks').replaceChildren(...list.map(([a,name])=>{
+    const d=document.createElement('div'),i=document.createElement('input'),b=el('button','Kopiér');
+    i.readOnly=true;i.value=`${API}?route=hook&k=${HOOK}&a=${encodeURIComponent(a)}`;
+    b.onclick=()=>navigator.clipboard.writeText(i.value);
+    d.append(el('span',name+': '),i,b);return d;
+  }));
+}
+async function load(){
+  const st=await (await fetch(API+'?route=state',{headers:H})).json();
+  $('auto').checked=st.auto!==false;$('board').value=st.board||'tv';$('stsel').value=st.stats||'panel';
+  $('only').checked=!!st.only;$('delay').value=st.delay||0;$('pred').value=st.pred||'0 - 0';
+  L=st.look||{};fillLook();
+}
 async function boot(){
   const r=await fetch(API+'?route=me',{headers:H}).catch(()=>null);
   if(!r||!r.ok){localStorage.removeItem('code');document.body.textContent='Forkert adgangskode, eller serveren svarer ikke. Genindlæs siden og prøv igen.';return false}
   localStorage.setItem('code',CODE);
-  const link=new URL('overlay.html?t='+(await r.json()).token,location.href).href;
-  $('view').src=link;$('link').textContent=link;return true;
+  const me=await r.json();HOOK=me.hook;const link=new URL('overlay.html?t='+me.token,location.href).href;
+  $('view').src=link;$('link').textContent=link;await load();hooks();return true;
 }
 boot().then(ok=>ok&&find());
 </script></html>

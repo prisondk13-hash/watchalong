@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fodbold-overlay</title>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Oswald:wght@500;700&family=Bebas+Neue&family=Anton&family=Teko:wght@500;700&family=Rajdhani:wght@600;700&family=Montserrat:wght@600;800&family=Roboto+Condensed:wght@500;700&display=swap" rel="stylesheet">
 <style>
 body{margin:0;background:transparent;color:#fff;font:600 24px 'Barlow Condensed',Arial Narrow,sans-serif}
 #bar{position:fixed;top:30px;left:30px;display:flex;align-items:stretch;background:#14213d;font-size:34px;height:56px}
@@ -112,11 +112,34 @@ body[data-l="ita.1"] #head img{height:108px}
 body[data-l="ita.1"] #bar #mt img{height:52px}
 #cam,#chat{border:2px solid #ffffffb0;border-radius:10px;box-shadow:0 0 10px #0006}
 #pred{position:absolute}#pred #other{display:block;position:absolute;inset:0;padding:8px;background:#0b0618;z-index:1}#pred #other[hidden]{display:none}
+#fcbox,#strip{position:absolute;left:40px;top:40px;display:none}
+body.board-fc #fcbox{display:flex}body.board-uefa #strip{display:flex}
+body.board-fc #bar,body.board-fc #scorers,body.board-fc #else,body.board-uefa #bar,body.board-uefa #scorers,body.board-uefa #else{display:none}
+#fcbox{width:400px;height:200px;background:#0b0b2a;border-right:8px solid #e90052;font-weight:800}
+#fcbox .lg{width:130px;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#5a22a8,#00c8d4)}#fcbox .lg img{height:120px}
+#fcbox .rs{flex:1;display:flex;flex-direction:column}
+#fcbox .r{flex:1;display:flex;align-items:center;gap:12px;padding:0 16px;font-size:46px}#fcbox .r img{height:46px}#fcbox em{font-style:normal}#fcbox .r span{margin-left:auto}
+#fcbox .t{height:58px;display:flex;align-items:center;justify-content:center;font-size:40px;background:#0006}
+#strip{height:60px;font-size:36px;font-weight:800;align-items:stretch}
+#strip .lg{display:flex;align-items:center;gap:12px;padding:0 16px;background:#0b0b2a}#strip .lg img{height:44px}
+#strip .mt{display:flex;align-items:stretch}#strip .mt>*{display:flex;align-items:center;padding:0 16px;text-decoration:none}#strip u{background:#0b0b2a}
+#htp{position:absolute;left:700px;top:300px;width:520px;padding:18px 30px;background:#080a1ee8;border:1px solid #fff3;border-radius:16px}
+#htp h4{margin:0 0 10px;text-align:center;color:#ffc94d;font-size:28px;letter-spacing:3px}
+#htp .row{display:grid;grid-template-columns:100px 1fr 100px;align-items:center;text-align:center;padding:8px 0}
+#htp .row b{font-size:44px}#htp .mid small{display:block;font-size:20px;letter-spacing:2px;opacity:.85}
+#htp .dots{display:flex;gap:6px;justify-content:center;margin-top:6px}#htp .dots i{width:14px;height:14px;border-radius:50%}
 </style>
-<div id="stage"><div id="bg"></div>
+<div id="stage"><style id="dyn"></style><div id="bg"></div>
 <div id="head"><img id="ll" hidden alt=""><span id="ln"></span></div>
 <div class="xi" id="lh"></div><div class="xi" id="la"></div>
 <div id="scorers"><div id="sh"></div><div id="sa"></div><p id="stats" hidden></p></div>
+<div id="fcbox"><div class="lg"><img id="fl" hidden alt=""></div><div class="rs">
+ <div class="r" id="fr1"><img id="fh" hidden alt=""><em id="fhn"></em><span id="fhs"></span></div>
+ <div class="r" id="fr2"><img id="fa" hidden alt=""><em id="fan"></em><span id="fas"></span></div>
+ <div class="t" id="ftm"></div></div></div>
+<div id="strip"><div class="lg"><img id="sl" hidden alt=""><span id="stm"></span></div>
+ <div class="mt"><b id="shn"></b><u id="shs"></u><u id="sas"></u><b id="san"></b></div></div>
+<div id="htp" hidden></div>
 <div id="bar"><div class="team" id="hn">HJE</div><img id="hl" hidden alt=""><div class="num" id="hs">0</div>
 <div id="mid"><div id="mt"><img id="ml2" hidden alt=""><span id="ml"></span></div><div id="phase">Før</div><div id="time">00:00</div></div>
 <div class="num" id="as">0</div><img id="al" hidden alt=""><div class="team" id="an">UDE</div></div>
@@ -143,6 +166,7 @@ body[data-l="ita.1"] #bar #mt img{height:52px}
 <script>
 const T=new URLSearchParams(location.search).get('t')||'';
 const $=id=>document.getElementById(id);
+let autoOn=true, cfg={look:{},board:'tv',stats:'panel'}, cfgKey='', manHs=0, manAs=0;
 const LIMIT={1:45,2:90,3:105,4:120};
 let S={home:'HJE',away:'UDE',hs:0,as:0,hc:'#888',ac:'#888',phase:'Før',sec:0,run:false,at:Date.now()};
 let date='', auto='', queue=[], last=null, goals=[], timer;
@@ -261,18 +285,65 @@ function stats(sum,c){
   const h=side('home'), a=side('away');
   return Object.keys(STATS).flatMap(k=>{
     const x=h.find(v=>v.name===k), y=a.find(v=>v.name===k);
-    return x&&y?[`${x.displayValue}      ${STATS[k]}      ${y.displayValue}`]:[];
+    return x&&y?[{k,h:x.displayValue,a:y.displayValue}]:[];
   });
+}
+const PANEL=[['possessionPct','POSSESSION'],['shotsOnTarget','SHOTS ON TARGET'],['expectedGoals','EXPECTED GOALS (xG)'],['wonCorners','CORNERS']];
+function htPanel(list){
+  const el=$('htp');el.hidden=!list;if(!list)return;
+  const key=JSON.stringify([list,S.phase,S.hc,S.ac]);if(el.dataset.k===key)return;el.dataset.k=key;
+  const mk=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text??'';if(cls)e.className=cls;return e};
+  const rows=[mk('h4',S.phase==='FT'?'FULL TIME STATS':'HALF TIME STATS')];
+  for(const [k,label] of PANEL){
+    const x=list.find(v=>v.k===k);if(!x)continue;
+    const pc=k==='possessionPct'&&!String(x.h).includes('%')?'%':'', mid=mk('div','','mid');
+    mid.append(mk('small',label));
+    if(k==='shotsOnTarget'){
+      const h=+x.h||0,a=+x.a||0,n=h+a?Math.round(10*h/(h+a)):5,d=mk('span','','dots');
+      for(let i=0;i<10;i++){const o=mk('i');o.style.background=h+a===0?'#ffffff33':i<n?S.hc:S.ac;d.append(o)}
+      mid.append(d);
+    }
+    const r=mk('div','','row');r.append(mk('b',x.h+pc),mid,mk('b',x.a+pc));rows.push(r);
+  }
+  el.replaceChildren(...rows);
 }
 function statLine(){
   const lag=Math.max(+$('delay').value||0,45)*1000, old=hist.filter(x=>Date.now()-x.t>=lag).pop();
   const h=old||(hist[0]?.final?hist[0]:null), slot=Math.floor(Date.now()/6000);
   const show=h&&h.s.length&&(S.phase==='HT'||S.phase==='FT')&&(!h.final||S.phase==='FT');
-  $('stats').hidden=!show;
-  if(show)$('stats').textContent=h.s[slot%h.s.length];
+  const on=show&&cfg.stats!=='off', strip=on&&cfg.stats==='strip';
+  $('stats').hidden=!strip;
+  if(strip){const x=h.s[slot%h.s.length];$('stats').textContent=`${x.h}      ${STATS[x.k]}      ${x.a}`}
+  htPanel(on&&cfg.stats==='panel'?h.s:null);
+}
+function boards(){
+  const clk=$('time').style.display==='none'?$('phase').textContent:$('time').textContent;
+  for(const [id,v] of [['fhn',S.home],['fan',S.away],['fhs',S.hs],['fas',S.as],['ftm',clk],['stm',clk],['shn',S.home],['san',S.away],['shs',S.hs],['sas',S.as]])$(id).textContent=v;
+  pic('fh',S.hl);pic('fa',S.al);pic('fl',emblem(S.ll));pic('sl',emblem(S.ll));
+  $('shn').style.background=S.hc;$('san').style.background=S.ac;
+  $('fr1').style.background=`linear-gradient(90deg,${S.hc}99,transparent)`;$('fr2').style.background=`linear-gradient(90deg,${S.ac}99,transparent)`;
+}
+// Udseende (font, outline, farver) og valg af scoreboard fra dashboardet
+function applyCfg(c){
+  const key=JSON.stringify([c.look,c.board,c.only,c.stats]);if(key===cfgKey)return;cfgKey=key;
+  cfg={look:c.look||{},board:c.board||'tv',stats:c.stats||'panel'};
+  const L=cfg.look, r=[`body{font-family:'${L.font||'Barlow Condensed'}','Arial Narrow',sans-serif}`];
+  if(L.tx)r.push(`#stage{color:${L.tx}}`);
+  if(L.ol){
+    const w=+L.ow||2,sh=[];
+    for(let a=0;a<360;a+=30)sh.push(`${(Math.cos(a*Math.PI/180)*w).toFixed(1)}px ${(Math.sin(a*Math.PI/180)*w).toFixed(1)}px 0 ${L.oc||'#000000'}`);
+    r.push(`#stage *{text-shadow:${sh.join(',')}!important}`);
+  }
+  if(L.bar)r.push(`#bar,#bar #mid,#fcbox,#strip .lg{background:${L.bar}!important}`);
+  if(L.ac)r.push(`.xi b{color:${L.ac}}#goal{background:${L.ac}}#bar{border-left-color:${L.ac}!important;border-right-color:${L.ac}!important}#fcbox{border-right-color:${L.ac}}#htp h4{color:${L.ac}}`);
+  if(L.b1&&L.b2)r.push(`#bg{background:linear-gradient(120deg,${L.b1},${L.b2})!important}`);
+  $('dyn').textContent=r.join('\n');
+  document.body.classList.toggle('board-fc',cfg.board==='fc');
+  document.body.classList.toggle('board-uefa',cfg.board==='uefa');
+  document.body.classList.toggle('only',!!c.only||cfg.board!=='tv');
 }
 function extras(){
-  statLine();drawSecond();
+  statLine();drawSecond();boards();
   const o=S.others||[];
   $('else').hidden=!o.length;
   $('else').textContent=o.length?'ANDRE KAMPE   '+o[Math.floor(Date.now()/6000)%o.length]:'';
@@ -311,10 +382,10 @@ let feed=null, own=false;
 function refresh(){
   if(!feed)return;
   const n=Object.assign({},feed), clock={phase:S.phase,sec:S.sec,run:S.run,at:S.at};
-  if(own){
+  if(own||!autoOn){
     const half={'1H':1,HT:1.5,'2H':2,'3ET':3,'4ET':4}[S.phase]||9, t=now();
-    details(n,n.c,n.sum,min=>reached(min,half,t));
-    Object.assign(n,clock,{hs:n.goals.h,as:n.goals.a});
+    details(n,n.c,n.sum,autoOn?(min=>reached(min,half,t)):(()=>false));
+    Object.assign(n,own?clock:{},autoOn?{hs:n.goals.h,as:n.goals.a}:{hs:manHs,as:manAs});
   }else{
     details(n,n.c,n.sum);
     // ESPN har kun hele minutter: behold det lokale ur ved små afvigelser
@@ -436,9 +507,9 @@ function manual(a,at=Date.now()){
     last=null;set(m<45?'1H':'2H',m*60+sek,true);
     userKick=m<45?at-(m*60+sek)*1000:0;
   }
-  else if(a==='h'){if(!feed){S.hs++;goals.push('hs');shout(S.home,S.hl,S.hc)}}
-  else if(a==='a'){if(!feed){S.as++;goals.push('as');shout(S.away,S.al,S.ac)}}
-  else if(a==='undo'){const k=goals.pop();if(k&&!feed)S[k]--}
+  else if(a==='h'){if(!(feed&&autoOn)){manHs++;S.hs=manHs;goals.push('h');shout(S.home,S.hl,S.hc)}}
+  else if(a==='a'){if(!(feed&&autoOn)){manAs++;S.as=manAs;goals.push('a');shout(S.away,S.al,S.ac)}}
+  else if(a==='undo'){const k=goals.pop();if(k==='h'&&manHs>0){manHs--;S.hs=manHs}if(k==='a'&&manAs>0){manAs--;S.as=manAs}}
   else set(S.phase,Math.max(0,t+Number(a)),S.run);
   refresh();draw();extras();
 }
@@ -456,8 +527,9 @@ let ver=-1, seen=-1;
 async function sync(){
   try{
     const c=await (await fetch(`${API}?route=state&t=${T}`)).json();
-    $('delay').value=c.delay;$('pred1').value=c.pred;document.body.classList.toggle('only',!!c.only);
-    if(c.v!==ver){ver=c.v;date=c.date;$('league').value=c.league;auto=c.match;queue=[];last=null;goals=[];hist=[];feed=null;own=false;userKick=0;obs={};wall={};prevPhase='';S.phase='Før';S.sec=0;S.run=false;S.hs=S.as=0;
+    $('delay').value=c.delay;$('pred1').value=c.pred;applyCfg(c);
+    const ao=c.auto!==false;if(ao!==autoOn){autoOn=ao;last=null}
+    if(c.v!==ver){ver=c.v;date=c.date;manHs=manAs=0;$('league').value=c.league;auto=c.match;queue=[];last=null;goals=[];hist=[];feed=null;own=false;userKick=0;obs={};wall={};prevPhase='';S.phase='Før';S.sec=0;S.run=false;S.hs=S.as=0;
       Object.assign(S,{others:[],xh:[],xa:[],gh:[],ga:[],bh:[],ba:[],events:[]});poll()}
     const off=c.now-Date.now();
     for(const [n,a,ts] of c.actions)if(n>seen&&seen>=0)manual(a,Math.min(Date.now(),ts-off));
