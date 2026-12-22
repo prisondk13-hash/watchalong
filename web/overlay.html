@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="da">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fodbold-overlay</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:transparent;color:#fff;font:600 24px 'Barlow Condensed',Arial Narrow,sans-serif}
+#bar{position:fixed;top:30px;left:30px;display:flex;align-items:stretch;background:#14213d;font-size:34px;height:56px}
+#bar div{display:flex;align-items:center;justify-content:center;padding:0 16px}
+.team{min-width:70px;border-bottom:6px solid #888}
+#score{background:#fff;color:#14213d;font-weight:800;min-width:80px}
+#time{min-width:92px;font-variant-numeric:tabular-nums}
+#phase{background:#ffc300;color:#14213d;min-width:44px}
+#goal{position:fixed;top:92px;left:30px;background:#ffc300;color:#14213d;font-size:48px;font-weight:800;padding:4px 24px;display:none}
+#panel{position:fixed;left:30px;bottom:20px;right:30px;max-width:620px;background:#222;padding:14px;display:none}
+#panel.open{display:block}
+button,select,input{font:inherit;font-size:19px;margin:3px;padding:4px 10px}
+input{width:70px}
+body{overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+#bg{position:absolute;inset:0;clip-path:path(evenodd,"M0 0H1920V1080H0Z M480 130H1440V760H480Z M1480 800H1880V1040H1480Z")}
+#bg,body[data-l="eng.1"] #bg{background:linear-gradient(125deg,transparent 55%,#00ff8566 55% 68%,transparent 68%),linear-gradient(115deg,#37003c 30%,#5b1a8e 55%,#04b5c4)}
+body[data-l="uefa.champions"] #bg{background:radial-gradient(circle at 15% 100%,#2a5bd7aa,transparent 45%),radial-gradient(circle at 85% 0,#6a3fd0aa,transparent 45%),#050b2c}
+body[data-l="uefa.europa"] #bg{background:radial-gradient(circle at 50% 110%,#ff6a00cc,transparent 55%),#0b0b0d}
+body[data-l="den.1"] #bg{background:linear-gradient(120deg,#7a0019 40%,#c8102e 70%,#14213d)}
+body[data-l="esp.1"] #bg{background:linear-gradient(120deg,#14060a 35%,#ff4b44)}
+body[data-l="ger.1"] #bg{background:linear-gradient(120deg,#d20515 40%,#3a0005)}
+body[data-l="ita.1"] #bg{background:linear-gradient(120deg,#020b3a 35%,#0068a8,#00a3ad)}
+#head{position:absolute;top:30px;left:0;width:100%;display:flex;gap:16px;justify-content:center;align-items:center;font-size:48px;font-weight:800}
+#head img{height:70px;background:#fff;border-radius:8px;padding:4px}
+.xi{position:absolute;top:130px;width:400px;background:#000a}
+.xi h2{margin:0;padding:8px 16px;background:#fff;color:#111;font-size:36px}
+.xi p{margin:0;padding:6px 16px;font-size:30px;border-top:1px solid #fff2}
+#lh{left:40px}#la{right:40px;text-align:right}
+#bar{position:absolute;top:790px;left:960px;transform:translateX(-50%);height:90px;font-size:52px;white-space:nowrap}
+#bar img{height:74px;align-self:center;margin:0 10px}
+#goal{position:absolute;top:660px;left:500px}
+#scorers{position:absolute;top:890px;left:480px;width:960px;display:flex;justify-content:space-between;font-size:28px}
+#scorers div{white-space:pre-line}#scorers div+div{text-align:right}
+#bg{clip-path:path(evenodd,"M0 0H1920V1080H0Z M445 150H1475V760H445Z M1500 790H1870V1030H1500Z")}
+#bg,body[data-l="eng.1"] #bg{background:
+ linear-gradient(112deg,transparent 30%,#ffffff14 30% 38%,transparent 38%),
+ linear-gradient(68deg,transparent 44%,#00ff8540 44% 53%,transparent 53%),
+ linear-gradient(125deg,transparent 62%,#ffffff12 62% 74%,transparent 74%),
+ linear-gradient(100deg,#2b0a4f,#5a22a8 35%,#1f8fc4 68%,#00e6a8)}
+#title,#vs{position:absolute;top:45px;font-size:58px;font-weight:800}#title{left:50px}#vs{right:50px}
+#cam{position:absolute;left:445px;top:150px;width:1030px;height:610px;box-sizing:border-box;border:3px solid #fff6}
+#chat,#pred{position:absolute;top:790px;width:370px;height:240px;box-sizing:border-box;border:3px solid #fff5}
+#chat{left:1500px;text-align:center;line-height:234px;font-size:36px;color:#fff6}
+#pred{left:50px;background:#0009;text-align:center;font-size:36px;padding-top:30px}#pred b{display:block;font-size:100px}
+.xi{top:150px;left:auto;width:370px;height:610px;background:#12062acc;overflow:hidden}
+#lh{left:50px}#la{right:50px}
+.xi h2{display:flex;align-items:center;gap:12px;color:#fff;height:66px;padding:0 14px;text-shadow:0 1px 4px #000}
+.xi h2 img{height:52px}#la h2,#la p{flex-direction:row-reverse}
+.xi p{display:flex;gap:16px;padding:0 16px;line-height:48px;font-size:30px}.xi b{color:#ff5a78;min-width:34px}
+#bar{left:445px;top:785px;transform:none;width:1030px;height:120px;background:#1b0b38;font-size:68px;border-left:8px solid #e90052;border-right:8px solid #00ff85;box-sizing:border-box}
+#bar .team{flex:1;padding:0}#bar img{height:88px;margin:0 6px}
+#bar .num{font-size:96px;font-weight:800;min-width:100px;padding:0}
+#bar #mid{width:250px;padding:0;flex-direction:column;background:#0e4f78;line-height:1}
+#ml{font-size:28px}#bar #phase{background:none;color:#fff;font-size:22px;padding:4px}
+#bar #time{font-size:46px}
+#scorers{left:445px;top:905px;width:1030px;padding:6px 16px;box-sizing:border-box;background:#12062add;min-height:48px}
+#goal{left:460px;top:670px}
+#panel,#panel.open{display:none}
+.xi{background:#050a20dd}.xi h2{background:#fff;color:#111;text-shadow:none;border-left:8px solid;font-size:30px}
+.xi h2 small{margin-left:auto;font-size:24px}#la h2 small{margin:0 auto 0 0}
+.xi p{line-height:40px;font-size:26px;gap:10px}.xi p i{margin-left:auto;font-style:normal;font-size:20px}#la p i{margin:0 auto 0 0}.xi b{color:#ffc94d}
+.bench{padding:8px 16px;font-size:20px;line-height:24px;color:#ddd}
+#pred{padding:8px;font-size:24px}#pred small{display:block;font-size:20px}#pred div{display:flex;justify-content:center;align-items:center;gap:30px}
+#pred span{display:flex;flex-direction:column;align-items:center}#pred img{height:52px}#pred em{font-style:normal}#pred b{font-size:80px;line-height:1}#pred u{text-decoration:none;font-size:60px}
+#scorers{font-size:22px}
+body[data-l="uefa.champions"] #bg{background:radial-gradient(2px 2px at 40px 60px,#fff9,transparent) 0 0/190px 170px,
+ radial-gradient(1px 1px at 90px 30px,#9cf,transparent) 0 0/97px 113px,
+ linear-gradient(115deg,transparent 40%,#3f8cff22 48%,transparent 56%),
+ radial-gradient(ellipse at 30% 92%,#1d7fe0aa,transparent 40%),radial-gradient(ellipse at 80% 85%,#2450c8aa,transparent 35%),
+ linear-gradient(#02061a,#0a1c55 65%,#02061a)}
+body[data-l="esp.1"] #bg{background:
+ linear-gradient(transparent 82%,#0b2b16bb 82%),
+ radial-gradient(3px 3px at 30px 20px,#ffd76a,transparent) 0 780px/137px 61px repeat-x,
+ radial-gradient(2px 2px at 70px 40px,#fff,transparent) 0 720px/89px 73px repeat-x,
+ radial-gradient(ellipse at 25% 0,#8d7dff66,transparent 40%),radial-gradient(ellipse at 75% 0,#8d7dff66,transparent 40%),
+ repeating-linear-gradient(90deg,#1f6b35 0 120px,#185a2c 120px 240px) bottom/100% 200px no-repeat,
+ linear-gradient(#0b0b30,#1c1c55 70%,#10102c)}
+body[data-l="uefa.champions"] #bar,body[data-l="uefa.champions"] #mid{background:#07123a}
+body[data-l="esp.1"] #bar,body[data-l="esp.1"] #mid{background:#10102c}
+#else{position:absolute;left:445px;top:1030px;width:1030px;height:44px;line-height:44px;background:#0b0618ee;text-align:center;font-size:28px;white-space:pre}
+#mt{display:flex;align-items:center;gap:8px}#bar #mt img{height:34px;margin:0;background:#fff;border-radius:4px}
+#bar .team{text-shadow:0 2px 6px #000}
+.only #bg,.only #title,.only #vs,.only .xi,.only #cam,.only #chat,.only #pred,.only #head{display:none}
+body[data-l="eng.1"] #head img,body[data-l="eng.1"] #bar #mt img{background:none;padding:0;border-radius:0;filter:brightness(0) invert(1)}
+body[data-l="eng.1"] #head{text-transform:uppercase;letter-spacing:2px}
+body[data-l="eng.1"] #head img{height:84px}
+body[data-l="eng.1"] #bar #mt img{height:42px}
+body[data-l="eng.1"] #ml{text-transform:uppercase;font-style:italic;font-weight:800}
+body[data-l="esp.1"] #head img,body[data-l="esp.1"] #bar #mt img{background:none;padding:0}
+#fx{position:absolute;left:445px;top:785px;width:1030px;height:120px;display:none;align-items:center;overflow:hidden;z-index:2}
+#fx.on{display:flex;animation:fxin .45s ease-out}
+@keyframes fxin{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+#fx b{width:210px;text-align:center;font-size:76px;font-weight:800}
+#fx i{width:70px;height:100%;background:#fff;clip-path:polygon(45% 0,100% 0,65% 42%,90% 42%,30% 100%,0 100%,35% 55%,10% 55%)}
+#fx img{height:100px;margin:0 50px;filter:drop-shadow(0 0 18px #fff)}
+#fx strong{flex:1;text-align:center;font-size:96px;font-weight:800;letter-spacing:14px;animation:pulse .8s infinite alternate}
+@keyframes pulse{to{transform:scale(1.08)}}
+#head img,#bar #mt img{background:none!important;padding:0!important;border-radius:0!important}
+#stats{position:absolute;inset:0;margin:0;background:#12062a;text-align:center;font-size:30px;line-height:48px;white-space:pre}
+body[data-l="fra.1"] #bg{background:linear-gradient(120deg,#05102e 35%,#0b2a6b 65%,#8fbf00)}
+#head{text-transform:uppercase;letter-spacing:2px}
+#ml{text-transform:uppercase;font-style:italic;font-weight:800}
+body[data-l="ger.1"] #head img{height:80px}
+body[data-l="ita.1"] #head img{height:108px}
+body[data-l="ita.1"] #bar #mt img{height:52px}
+#cam,#chat{border:2px solid #ffffffb0;border-radius:10px;box-shadow:0 0 10px #0006}
+#pred{position:absolute}#pred #other{display:block;position:absolute;inset:0;padding:8px;background:#0b0618;z-index:1}#pred #other[hidden]{display:none}
+</style>
+<div id="stage"><div id="bg"></div>
+<div id="head"><img id="ll" hidden alt=""><span id="ln"></span></div>
+<div class="xi" id="lh"></div><div class="xi" id="la"></div>
+<div id="scorers"><div id="sh"></div><div id="sa"></div><p id="stats" hidden></p></div>
+<div id="bar"><div class="team" id="hn">HJE</div><img id="hl" hidden alt=""><div class="num" id="hs">0</div>
+<div id="mid"><div id="mt"><img id="ml2" hidden alt=""><span id="ml"></span></div><div id="phase">Før</div><div id="time">00:00</div></div>
+<div class="num" id="as">0</div><img id="al" hidden alt=""><div class="team" id="an">UDE</div></div>
+<div id="else" hidden></div><div id="fx"><b id="fxt"></b><i></i><img id="fxl" hidden alt=""><strong>GOAL</strong></div><div id="title">WATCHALONG</div><div id="vs"></div><div id="cam"></div><div id="chat"></div>
+<div id="pred"><div id="other" hidden><small id="ot"></small><div><span><img id="oi1" hidden alt=""><em id="on1"></em><b id="os1"></b></span><u>-</u><span><img id="oi2" hidden alt=""><em id="on2"></em><b id="os2"></b></span></div><small id="oc"></small></div><small>PREDICTION</small><div><span><img id="i1" hidden alt=""><em id="n1"></em><b id="p1">0</b></span><u>-</u><span><img id="i2" hidden alt=""><em id="n2"></em><b id="p2">0</b></span></div><small>Mit bud</small></div>
+<div id="goal"></div></div>
+<div id="panel">
+ <div>Liga <select id="league">
+  <option value="eng.1">Premier League</option><option value="den.1">Superligaen</option>
+  <option value="uefa.champions">Champions League</option><option value="uefa.europa">Europa League</option>
+  <option value="esp.1">La Liga</option><option value="ger.1">Bundesliga</option><option value="ita.1">Serie A</option><option value="fra.1">Ligue 1</option>
+ </select> Forsinkelse (sek.) <input id="delay" type="number" min="0" value="0"></div>
+ <div><select id="match"></select></div>
+ <div id="msg"></div><div>Mit bud <input id="pred1" value="0 - 0"></div>
+ <div>Manuelt:
+  <button data-a="1">Start 1. halvleg</button><button data-a="HT">HT</button>
+  <button data-a="2">Start 2. halvleg</button><button data-a="FT">FT</button>
+  <button data-a="h">Mål hjemme</button><button data-a="a">Mål ude</button>
+  <button data-a="undo">Fjern sidste mål</button>
+  <button data-a="-5">−5 sek.</button><button data-a="+5">+5 sek.</button></div>
+ <div>Dobbeltklik for at skjule menuen.</div>
+</div>
+<script src="config.js"></script>
+<script>
+const T=new URLSearchParams(location.search).get('t')||'';
+const $=id=>document.getElementById(id);
+const LIMIT={1:45,2:90,3:105,4:120};
+let S={home:'HJE',away:'UDE',hs:0,as:0,hc:'#888',ac:'#888',phase:'Før',sec:0,run:false,at:Date.now()};
+let date='', auto='', queue=[], last=null, goals=[], timer;
+
+const now=()=>S.run?S.sec+(Date.now()-S.at)/1000:S.sec;
+const mmss=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
+
+function pic(id,url){const i=$(id);i.hidden=!url;if(url&&i.getAttribute('src')!==url)i.src=url}
+// Mål, kort, assists, udskiftninger og lineups for begge hold
+// Er en hændelse (fx "45'+2'") sket ifølge vores ur?
+function reached(min,half,t){
+  const [b,x=0]=String(min).match(/\d+/g)?.map(Number)||[0];
+  const h=b<=45?1:b<=90?2:b<=105?3:4;
+  return h<half||(h===half&&(b+x)*60<=t);
+}
+function details(d,c,sum,seenAt=()=>true){
+  const keys=sum.keyEvents||[], inn=new Set(), ude=new Set();
+  let timed=false;
+  for(const v of keys)if(v.type?.type?.startsWith('substitution')){
+    timed=true;
+    if(seenAt(v.clock?.displayValue)){inn.add(v.participants?.[0]?.athlete?.id);ude.add(v.participants?.[1]?.athlete?.id)}
+  }
+  d.goals={h:0,a:0};
+  d.events=[];
+  for(const side of ['home','away']){
+    const team=c.competitors.find(x=>x.homeAway===side).team, k=side==='home'?'h':'a';
+    const marks={}, goalLines=[], mark=(id,m)=>{marks[id]=(marks[id]||'')+m};
+    for(const x of c.details||[]){
+      if(x.team?.id!==team.id||x.shootout||!seenAt(x.clock?.displayValue))continue;
+      const p=x.athletesInvolved?.[0]||{}, name=p.shortName||p.displayName||'', min=x.clock?.displayValue||'';
+      if(x.scoringPlay){
+        d.goals[k]++;
+        const key=keys.find(v=>v.clock?.displayValue===min&&v.participants?.[0]?.athlete?.id===p.id);
+        const as=key?.participants?.[1]?.athlete?.displayName;
+        const note=x.ownGoal?' (selvmål)':x.penaltyKick?' (str.)':'';
+        goalLines.push(`⚽ ${name} ${min}${note}${as?' · assist '+as:''}`);
+        d.events.push({key:'g'+p.id+min,text:`MÅL! ${name}${as?' (assist '+as+')':''}`});
+        if(!x.ownGoal)mark(p.id,'⚽');
+      }else if(x.yellowCard||x.redCard){
+        mark(p.id,x.redCard?'🟥':'🟨');
+        d.events.push({key:'c'+p.id+min+!!x.redCard,text:`${x.redCard?'🟥 Rødt':'🟨 Gult'} kort: ${name} ${min}`});
+      }
+    }
+    const roster=(sum.rosters||[]).find(r=>r.homeAway===side)?.roster||[];
+    const on=p=>timed?inn.has(p.athlete.id):p.subbedIn===true||p.subbedIn?.didSub;
+    const off=p=>timed?ude.has(p.athlete.id):p.subbedOut===true||p.subbedOut?.didSub;
+    const row=p=>({nr:p.jersey||'',name:p.athlete.shortName||p.athlete.displayName,mark:(marks[p.athlete.id]||'')+(on(p)?'🔄':'')});
+    d['x'+k]=roster.filter(p=>(p.starter||on(p))&&!off(p)).map(row);
+    d['b'+k]=roster.filter(p=>!p.starter&&!on(p)).map(p=>p.athlete.shortName||p.athlete.displayName);
+    d['g'+k]=goalLines;
+    for(const p of roster.filter(on))d.events.push({key:'s'+p.athlete.id,text:`🔄 ${team.abbreviation}: ${p.athlete.shortName||p.athlete.displayName} ind`});
+  }
+}
+function list(id,title,players,logo,color,bench){
+  const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text||'';if(cls)e.className=cls;return e};
+  const h=el('h2');h.style.borderColor=color;
+  if(logo){const i=el('img');i.src=logo;h.append(i)}
+  h.append(el('span',title),el('small','XI'));
+  const rows=(players||[]).map(x=>{const p=el('p');p.append(el('b',x.nr),el('span',x.name),el('i',x.mark));return p});
+  if(!rows.length)rows.push(el('p','Lineup kommer snart'));
+  if(bench?.length)rows.push(el('div','SUBS  '+bench.join(', '),'bench'));
+  const key=JSON.stringify([title,logo,players,bench]);
+  if($(id).dataset.k!==key){$(id).dataset.k=key;$(id).replaceChildren(h,...rows)}
+}
+// Ligalogo uden tekst: løven (øverste del) for Premier League, kun det røde for La Liga
+const marks={};
+function emblem(url){
+  const lg=$('league').value;
+  if(!url||!['eng.1','esp.1','ger.1'].includes(lg))return url;
+  const key=lg+url;
+  if(key in marks)return marks[key];
+  marks[key]='';
+  const im=new Image();
+  im.onload=()=>{
+    const c=document.createElement('canvas'), w=c.width=im.width, h=c.height=im.height, g=c.getContext('2d');
+    g.drawImage(im,0,0);
+    const px=g.getImageData(0,0,w,h), p=px.data;
+    let x0=w,y0=h,x1=0,y1=0;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const i=(y*w+x)*4;
+      const keep=p[i+3]>40&&(lg!=='esp.1'||(p[i]>150&&p[i+1]<110&&p[i+2]<110))&&(lg!=='ger.1'||(p[i]>180&&p[i+1]>180&&p[i+2]>180));
+      if(!keep){p[i+3]=0;continue}
+      x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+    }
+    if(x1<=x0){marks[key]=url;return}
+    g.putImageData(px,0,0);
+    // Klip ved den første tomme række under midten: dér begynder teksten
+    let end=y1;
+    if(lg!=='esp.1')for(let y=y0+Math.round((y1-y0)*0.4);y<y1;y++){
+      let empty=true;
+      for(let x=x0;x<=x1;x++)if(p[(y*w+x)*4+3]){empty=false;break}
+      if(empty){end=y-1;break}
+    }
+    if(end<y1){ // ny bredde ud fra symbolet alene
+      let a=x1,b=x0;
+      for(let y=y0;y<=end;y++)for(let x=x0;x<=x1;x++)if(p[(y*w+x)*4+3]){a=Math.min(a,x);b=Math.max(b,x)}
+      x0=a;x1=b;
+    }
+    const cw=x1-x0+1, ch=end-y0+1;
+    const out=document.createElement('canvas');out.width=cw;out.height=ch;
+    out.getContext('2d').drawImage(c,x0,y0,cw,ch,0,0,cw,ch);
+    marks[key]=out.toDataURL();
+  };
+  im.onerror=()=>marks[key]=url;
+  im.crossOrigin='anonymous';im.src=`${API}?route=logo&t=${T}&u=`+encodeURIComponent(url);
+  return '';
+}
+// Kampstatistik: vises forsinket, så den ikke løber foran dit tv-billede
+let hist=[];
+const STATS={expectedGoals:'EXPECTED GOALS (xG)',possessionPct:'BOLDBESIDDELSE %',totalShots:'SKUD',shotsOnTarget:'SKUD PÅ MÅL',wonCorners:'HJØRNESPARK',foulsCommitted:'FRISPARK BEGÅET',offsides:'OFFSIDE',saves:'REDNINGER'};
+function stats(sum,c){
+  const side=ha=>{
+    const id=c.competitors.find(x=>x.homeAway===ha).team.id;
+    return (sum.boxscore?.teams||[]).find(t=>t.team?.id===id)?.statistics||[];
+  };
+  const h=side('home'), a=side('away');
+  return Object.keys(STATS).flatMap(k=>{
+    const x=h.find(v=>v.name===k), y=a.find(v=>v.name===k);
+    return x&&y?[`${x.displayValue}      ${STATS[k]}      ${y.displayValue}`]:[];
+  });
+}
+function statLine(){
+  const lag=Math.max(+$('delay').value||0,45)*1000, old=hist.filter(x=>Date.now()-x.t>=lag).pop();
+  const h=old||(hist[0]?.final?hist[0]:null), slot=Math.floor(Date.now()/6000);
+  const show=h&&h.s.length&&(S.phase==='HT'||S.phase==='FT')&&(!h.final||S.phase==='FT');
+  $('stats').hidden=!show;
+  if(show)$('stats').textContent=h.s[slot%h.s.length];
+}
+function extras(){
+  statLine();drawSecond();
+  const o=S.others||[];
+  $('else').hidden=!o.length;
+  $('else').textContent=o.length?'ANDRE KAMPE   '+o[Math.floor(Date.now()/6000)%o.length]:'';
+  $('hn').style.background=`linear-gradient(90deg,${S.hc},transparent)`;
+  $('an').style.background=`linear-gradient(270deg,${S.ac},transparent)`;
+  pic('ml2',emblem(S.ll));
+  document.body.dataset.l=$('league').value;
+  $('ln').textContent=$('ml').textContent=$('league').selectedOptions[0].text;$('vs').textContent=S.home+' V '+S.away;const [a,b]=$('pred1').value.split('-');$('p1').textContent=(a||'0').trim();$('p2').textContent=(b||'0').trim();
+  $('n1').textContent=S.home;$('n2').textContent=S.away;pic('i1',S.hl);pic('i2',S.al);
+  pic('ll',emblem(S.ll));pic('hl',S.hl);pic('al',S.al);
+  list('lh',S.home,S.xh,S.hl,S.hc,S.bh);list('la',S.away,S.xa,S.al,S.ac,S.ba);
+  $('sh').textContent=(S.gh||[]).join('\n');$('sa').textContent=(S.ga||[]).join('\n');
+  $('stage').style.transform=`scale(${innerWidth/1920})`;
+}
+function draw(){
+  $('hn').textContent=S.home;$('an').textContent=S.away;
+  $('hn').style.borderColor=S.hc;$('an').style.borderColor=S.ac;
+  $('hs').textContent=S.hs;$('as').textContent=S.as;
+  const t=Math.max(0,now()), max=LIMIT[S.phase[0]]*60;
+  $('time').textContent=max&&t>max?max/60+'+'+mmss(t-max):mmss(t);
+  $('time').style.display=['HT','FT','Før','Str'].includes(S.phase)?'none':'';
+  $('phase').textContent={'1H':'1. HALVLEG','2H':'2. HALVLEG',HT:'PAUSE',FT:'SLUT'}[S.phase]||S.phase;
+}
+let fxTimer;
+function shout(team,logo,color){
+  const fx=$('fx');
+  $('fxt').textContent=team;pic('fxl',logo);fx.style.background=color;
+  fx.classList.remove('on');void fx.offsetWidth;fx.classList.add('on');
+  clearTimeout(fxTimer);fxTimer=setTimeout(()=>fx.classList.remove('on'),7000);
+}
+function banner(text){
+  $('goal').textContent=text;$('goal').style.display='block';
+  clearTimeout(timer);timer=setTimeout(()=>$('goal').style.display='none',7000);
+}
+let feed=null, own=false;
+function refresh(){
+  if(!feed)return;
+  const n=Object.assign({},feed), clock={phase:S.phase,sec:S.sec,run:S.run,at:S.at};
+  if(own){
+    const half={'1H':1,HT:1.5,'2H':2,'3ET':3,'4ET':4}[S.phase]||9, t=now();
+    details(n,n.c,n.sum,min=>reached(min,half,t));
+    Object.assign(n,clock,{hs:n.goals.h,as:n.goals.a});
+  }else{
+    details(n,n.c,n.sum);
+    // ESPN har kun hele minutter: behold det lokale ur ved små afvigelser
+    if(n.phase===S.phase&&n.run&&S.run&&Math.abs(n.sec+(Date.now()-n.at)/1000-now())<60)Object.assign(n,clock);
+  }
+  if(last){
+    if(n.hs>S.hs)shout(n.home,n.hl,n.hc);if(n.as>S.as)shout(n.away,n.al,n.ac);
+    const old=new Set(last.events.map(x=>x.key));
+    for(const x of n.events)if(!old.has(x.key))banner(x.text);
+  }
+  S=n;last=n;
+}
+function parse(e){
+  const c=e.competitions[0], st=e.status, name=st.type.name;
+  const h=c.competitors.find(x=>x.homeAway==='home'), a=c.competitors.find(x=>x.homeAway==='away');
+  let phase={1:'1H',2:'2H',3:'3ET',4:'4ET',5:'Str'}[st.period]||'1H';
+  if(name==='STATUS_HALFTIME')phase='HT';
+  if(st.type.state==='pre')phase='Før';
+  if(st.type.state==='post')phase='FT';
+  const col=x=>x.team.color?'#'+x.team.color:'#888';
+  const scorers=x=>(c.details||[]).filter(d=>d.scoringPlay&&!d.shootout&&d.team.id===x.team.id)
+    .map(d=>`${'⚽ '+(d.athletesInvolved?.[0]?.shortName||'Mål')} ${d.clock.displayValue}${d.ownGoal?' (selvmål)':d.penaltyKick?' (str.)':''}`);
+  return {hl:h.team.logo,al:a.team.logo,gh:scorers(h),ga:scorers(a),home:h.team.abbreviation,away:a.team.abbreviation,hs:+h.score||0,as:+a.score||0,
+    hc:col(h),ac:col(a),phase,sec:st.clock||0,
+    run:st.type.state==='in'&&!['HT','Str'].includes(phase)};
+}
+async function get(path){
+  const r=await fetch(`${API}?route=espn&t=${T}&path=${encodeURIComponent(path)}`);
+  if(!r.ok)throw 'fejl '+r.status;
+  return r.json();
+}
+// 2. kamp: vises på skift med dit bud
+let second={lg:'',id:'',e:null};
+async function poll2(){
+  const {lg,id}=second; if(!id)return;
+  try{
+    const e=((await get(`${lg}/scoreboard${date?'?dates='+date:''}`)).events||[]).find(x=>x.id===id);
+    if(second.id===id)second.e=e||null;
+  }catch{}
+}
+function drawSecond(){
+  const e=second.e, show=!!e&&Math.floor(Date.now()/10000)%2===1;
+  $('other').hidden=!show;
+  if(!show)return;
+  const c=e.competitions[0].competitors, st=e.status, pre=st.type.state==='pre';
+  for(const [n,ha] of [['1','home'],['2','away']]){
+    const x=c.find(v=>v.homeAway===ha);
+    pic('oi'+n,x.team.logo);$('on'+n).textContent=x.team.abbreviation;$('os'+n).textContent=pre?'-':x.score;
+  }
+  $('ot').textContent=$('league').querySelector(`[value="${second.lg}"]`)?.text||'';
+  $('oc').textContent=pre?new Date(e.date).toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'}):st.type.state==='post'?'SLUT':st.type.name==='STATUS_HALFTIME'?'PAUSE':st.displayClock;
+}
+setInterval(poll2,10000);
+async function poll(){
+  const league=$('league').value;
+  try{
+    const data=await get(`${league}/scoreboard${date?'?dates='+date:''}`), events=data.events||[];
+    const ll=((league!=='eng.1'&&data.leagues?.[0]?.logos?.find(x=>x.rel?.includes('dark')))||data.leagues?.[0]?.logos?.[0])?.href;
+    if(league!==$('league').value)return;
+    const sel=$('match');
+    sel.replaceChildren(new Option(events.length?'Vælg kamp':'Ingen kampe lige nu',''),
+      ...events.map(e=>new Option(e.name,e.id)));
+    sel.value=auto;
+    const e=events.find(x=>x.id===auto);
+    if(e){
+      const d=Object.assign(parse(e),{ll}), t=Date.now(), id=auto;
+      let sum={};
+      try{sum=await get(`${league}/summary?event=${id}`)}catch{}
+      d.c=e.competitions[0];d.sum=sum;
+      d.others=events.filter(x=>x.id!==id&&x.status.type.state!=='pre').map(x=>{
+        const c=x.competitions[0].competitors, h=c.find(v=>v.homeAway==='home'), a=c.find(v=>v.homeAway==='away');
+        return `${h.team.shortDisplayName}  ${h.score}-${a.score}  ${a.team.shortDisplayName}  ${x.status.type.state==='post'?'FT':x.status.displayClock}`;
+      });
+      if(id===auto){note(d,Date.now());hist=[...hist.slice(-60),{t:Date.now(),s:stats(sum,d.c),final:d.phase==='FT'}];queue.push({t,d})}
+    }
+    $('msg').textContent=auto?'Følger kampen automatisk.':'';
+  }catch(err){ $('msg').textContent='Kunne ikke hente data ('+(err.message||err)+'). Brug de manuelle knapper.'; }
+}
+function tick(){
+  const wait=(+$('delay').value||0)*1000;
+  while(queue.length&&(own||Date.now()-queue[0].t>=wait)){feed=queue.shift().d;feed.at=Date.now()}
+  autoPhase();refresh();
+  draw();extras();
+}
+// Kun kickoff trykkes selv: pause, 2. halvleg og slut følger ESPN's mellemrum fra kickoff
+let userKick=0, obs={}, wall={}, prevPhase='';
+function note(d,t){
+  const next={'Før':'1H','1H':'HT','HT':'2H','2H':'FT'}, name={'1H':'ko',HT:'ht','2H':'h2',FT:'ft'};
+  if(next[prevPhase]===d.phase)obs[name[d.phase]]=t;
+  prevPhase=d.phase;
+  for(const v of d.sum.keyEvents||[]){
+    const k={kickoff:'ko',halftime:'ht','start-2nd-half':'h2','end-regular-time':'ft'}[v.type?.type];
+    if(k&&v.wallclock)wall[k]=Date.parse(v.wallclock);
+  }
+}
+// Hvornår det sker på din skærm (begge tider skal komme fra samme kilde)
+function due(k){
+  const src=wall.ko&&wall[k]?wall:obs.ko&&obs[k]?obs:null;
+  return userKick&&src?userKick+src[k]-src.ko:Infinity;
+}
+function autoPhase(){
+  if(!own)return;
+  const t=Date.now(), set=(phase,sec,run)=>Object.assign(S,{phase,sec,run,at:t});
+  if(S.phase==='1H'&&t>=due('ht'))set('HT',2700,false);
+  if(S.phase==='HT'&&t>=due('h2'))set('2H',2700+Math.min(t-due('h2'),3600000)/1000,true);
+  if(S.phase==='2H'&&t>=due('ft'))set('FT',now(),false);
+}
+function manual(a,at=Date.now()){
+  const t=S.run?S.sec+(at-S.at)/1000:S.sec;
+  const set=(phase,sec,run)=>{own=true;Object.assign(S,{phase,sec,run,at})};
+  if(a==='test'){shout(S.home,S.hl,S.hc);return}
+  if(a==='1'){set('1H',0,true);userKick=at}
+  else if(a==='2')set('2H',2700,true);
+  else if(a==='HT')set('HT',2700,false);
+  else if(a==='FT')set('FT',t,false);
+  else if(a==='auto'){own=false;last=null;S.phase='Før'}
+  else if(a.startsWith('set:')){
+    const [m,sek=0]=a.slice(4).split(':').map(Number);
+    last=null;set(m<45?'1H':'2H',m*60+sek,true);
+    userKick=m<45?at-(m*60+sek)*1000:0;
+  }
+  else if(a==='h'){if(!feed){S.hs++;goals.push('hs');shout(S.home,S.hl,S.hc)}}
+  else if(a==='a'){if(!feed){S.as++;goals.push('as');shout(S.away,S.al,S.ac)}}
+  else if(a==='undo'){const k=goals.pop();if(k&&!feed)S[k]--}
+  else set(S.phase,Math.max(0,t+Number(a)),S.run);
+  refresh();draw();extras();
+}
+for(const id of ['league','delay','pred1']){
+  try{const v=localStorage.getItem(id);if(v)$(id).value=v}catch{}
+  $(id).addEventListener('change',()=>{try{localStorage.setItem(id,$(id).value)}catch{}});
+}
+$('league').addEventListener('change',()=>{auto='';queue=[];poll()});
+$('match').onchange=()=>{auto=$('match').value;queue=[];last=null;poll()};
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>manual(b.dataset.a));
+document.ondblclick=e=>{if(!e.target.closest('button,select,input'))$('panel').classList.toggle('open')};
+poll();setInterval(poll,10000);setInterval(tick,250);
+// Styring fra dashboardet
+let ver=-1, seen=-1;
+async function sync(){
+  try{
+    const c=await (await fetch(`${API}?route=state&t=${T}`)).json();
+    $('delay').value=c.delay;$('pred1').value=c.pred;document.body.classList.toggle('only',!!c.only);
+    if(c.v!==ver){ver=c.v;date=c.date;$('league').value=c.league;auto=c.match;queue=[];last=null;goals=[];hist=[];feed=null;own=false;userKick=0;obs={};wall={};prevPhase='';S.phase='Før';S.sec=0;S.run=false;S.hs=S.as=0;
+      Object.assign(S,{others:[],xh:[],xa:[],gh:[],ga:[],bh:[],ba:[],events:[]});poll()}
+    const off=c.now-Date.now();
+    for(const [n,a,ts] of c.actions)if(n>seen&&seen>=0)manual(a,Math.min(Date.now(),ts-off));
+    seen=c.n;
+    if(c.match2!==second.id){second={lg:c.league2,id:c.match2,e:null};poll2()}
+  }catch{}
+  setTimeout(sync,2000);
+}
+sync();
+</script>
+</html>

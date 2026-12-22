@@ -1,0 +1,61 @@
+<!doctype html><html lang="da"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kamp-dashboard</title>
+<style>body{margin:0;padding:20px;background:#12062a;color:#fff;font:16px Segoe UI,Arial,sans-serif;display:flex;flex-wrap:wrap;gap:24px}
+aside{width:340px}main{flex:1;min-width:480px}input,button{font:inherit;padding:9px;margin:3px 0;border-radius:6px;border:0}
+.wide{width:100%;box-sizing:border-box;text-align:left}h3{margin:16px 0 4px;color:#00ff85;font-size:14px}
+#view{aspect-ratio:16/9;width:100%;border:1px solid #fff5;background:#333}small{color:#bbb}.row{display:flex;gap:4px}.row button:last-child{white-space:nowrap}
+</style>
+<aside><input type="date" id="date"> <button id="find">Find kampe</button>
+<input class="wide" id="q" placeholder="Søg på et hold, fx Madrid"><div id="list"></div></aside>
+<main><iframe id="view"></iframe><p id="now">Ingen kamp valgt.</p><p><span id="now2">Ingen 2. kamp.</span> <button id="no2">Fjern 2. kamp</button></p>
+<div><button data-a="1">Start 1. halvleg</button> <button data-a="HT">HT</button> <button data-a="2">Start 2. halvleg</button> <button data-a="FT">FT</button>
+<button data-a="h">Mål hjemme</button> <button data-a="a">Mål ude</button> <button data-a="test">Test GOAL</button> <button data-a="undo">Fjern sidste mål</button> <button data-a="-5">−5 sek.</button> <button data-a="+5">+5 sek.</button></div>
+<p>Dit ur: <input id="clock" value="64:20" size="6"> <button id="set">Sæt uret</button> <button data-a="-60">−1 min.</button> <button data-a="60">+1 min.</button> <button data-a="auto">Følg ESPN igen</button></p>
+<p><label><input type="checkbox" id="only"> Kun scorebjælke (uden baggrund og lineups)</label></p>
+<p>Forsinkelse (sek.) <input type="number" id="delay" value="0" min="0" size="4"> Mit bud <input id="pred" value="0 - 0" size="6"></p>
+<small>Dit eget OBS-link (browserkilde, 1920×1080, del det ikke): <span id="link"></span></small></main>
+<script src="config.js"></script>
+<script>
+const CODE=localStorage.getItem('code')||prompt('Skriv din adgangskode')||'', H={'x-code':CODE};
+const $=id=>document.getElementById(id), LIGA={'eng.1':'Premier League','esp.1':'La Liga','den.1':'Superligaen','ger.1':'Bundesliga','ita.1':'Serie A','fra.1':'Ligue 1','uefa.champions':'Champions League','uefa.europa':'Europa League'};
+let matches=[];
+const post=data=>fetch(API+'?route=state',{method:'POST',headers:{'Content-Type':'application/json',...H},body:JSON.stringify(data)});
+const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
+function show(){
+  const hits=matches.filter(m=>m.name.toLowerCase().includes($('q').value.toLowerCase()));
+  const out=[];
+  for(const lg in LIGA){
+    const group=hits.filter(m=>m.league===lg); if(!group.length)continue;
+    out.push(el('h3',LIGA[lg]));
+    for(const m of group){
+      const time=new Date(m.start).toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'});
+      const b=el('button',time+'  '+m.name);b.className='wide';
+      b.onclick=()=>{post({league:lg,match:m.id,date:$('date').value.replaceAll('-','')});$('now').textContent='Viser: '+m.name};
+      const two=el('button','+ 2. kamp');
+      two.onclick=()=>{post({league2:lg,match2:m.id});$('now2').textContent='2. kamp: '+m.name};
+      const row=el('div','');row.className='row';row.append(b,two);
+      out.push(row);
+    }
+  }
+  $('list').replaceChildren(...(out.length?out:[el('p','Ingen kampe fundet.')]));
+}
+async function find(){
+  $('list').textContent='Henter kampe…';
+  try{
+    const r=await (await fetch(API+'?route=matches&date='+$('date').value.replaceAll('-',''),{headers:H})).json();
+    matches=r.matches;show();
+    if(r.errors.length)$('list').append(el('small','Fejl: '+r.errors.join(' | ')));
+  }catch{$('list').textContent='Kan ikke få fat i programmet. Kører server.py stadig?'}
+}
+$('date').value=new Date().toLocaleDateString('sv-SE');
+$('find').onclick=find;$('no2').onclick=()=>{post({league2:'',match2:''});$('now2').textContent='Ingen 2. kamp.'};$('only').onchange=()=>post({only:$('only').checked});$('set').onclick=()=>post({action:'set:'+$('clock').value});$('q').oninput=show;
+$('delay').onchange=()=>post({delay:+$('delay').value});$('pred').onchange=()=>post({pred:$('pred').value});
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>post({action:b.dataset.a}));
+async function boot(){
+  const r=await fetch(API+'?route=me',{headers:H}).catch(()=>null);
+  if(!r||!r.ok){localStorage.removeItem('code');document.body.textContent='Forkert adgangskode, eller serveren svarer ikke. Genindlæs siden og prøv igen.';return false}
+  localStorage.setItem('code',CODE);
+  const link=new URL('overlay.html?t='+(await r.json()).token,location.href).href;
+  $('view').src=link;$('link').textContent=link;return true;
+}
+boot().then(ok=>ok&&find());
+</script></html>
