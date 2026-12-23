@@ -128,6 +128,7 @@ body.board-fc #bar,body.board-fc #scorers,body.board-fc #else,body.board-uefa #b
 #htp .row{display:grid;grid-template-columns:100px 1fr 100px;align-items:center;text-align:center;padding:8px 0}
 #htp .row b{font-size:44px}#htp .mid small{display:block;font-size:20px;letter-spacing:2px;opacity:.85}
 #htp .dots{display:flex;gap:6px;justify-content:center;margin-top:6px}#htp .dots i{width:14px;height:14px;border-radius:50%}
+body.v-lineups #stage>*:not(.xi){display:none!important}
 </style>
 <div id="stage"><style id="dyn"></style><div id="bg"></div>
 <div id="head"><img id="ll" hidden alt=""><span id="ln"></span></div>
@@ -164,9 +165,10 @@ body.board-fc #bar,body.board-fc #scorers,body.board-fc #else,body.board-uefa #b
 </div>
 <script src="config.js"></script>
 <script>
-const T=new URLSearchParams(location.search).get('t')||'';
+const QS=new URLSearchParams(location.search), T=QS.get('t')||'', VIEW=QS.get('view')||'matchday', REP=QS.get('rep')==='1';
+document.body.classList.add('v-'+VIEW);
 const $=id=>document.getElementById(id);
-let autoOn=true, cfg={look:{},board:'tv',stats:'panel'}, cfgKey='', manHs=0, manAs=0;
+let autoOn=true, cfg={look:{},board:'tv',stats:'panel',bs:{}}, cfgKey='', manHs=0, manAs=0, evBuf=5, skips=new Set(), lastRep='', lastRepAt=0;
 const LIMIT={1:45,2:90,3:105,4:120};
 let S={home:'HJE',away:'UDE',hs:0,as:0,hc:'#888',ac:'#888',phase:'Før',sec:0,run:false,at:Date.now()};
 let date='', auto='', queue=[], last=null, goals=[], timer;
@@ -180,7 +182,7 @@ function pic(id,url){const i=$(id);i.hidden=!url;if(url&&i.getAttribute('src')!=
 function reached(min,half,t){
   const [b,x=0]=String(min).match(/\d+/g)?.map(Number)||[0];
   const h=b<=45?1:b<=90?2:b<=105?3:4;
-  return h<half||(h===half&&(b+x)*60<=t);
+  return h<half||(h===half&&(b+x)*60+evBuf<=t);
 }
 function details(d,c,sum,seenAt=()=>true){
   const keys=sum.keyEvents||[], inn=new Set(), ude=new Set();
@@ -203,11 +205,11 @@ function details(d,c,sum,seenAt=()=>true){
         const as=key?.participants?.[1]?.athlete?.displayName;
         const note=x.ownGoal?' (selvmål)':x.penaltyKick?' (str.)':'';
         goalLines.push(`⚽ ${name} ${min}${note}${as?' · assist '+as:''}`);
-        d.events.push({key:'g'+p.id+min,text:`MÅL! ${name}${as?' (assist '+as+')':''}`});
+        d.events.push({key:'g'+p.id+min,m:min,i:'⚽',text:`MÅL! ${name}${as?' (assist '+as+')':''}`});
         if(!x.ownGoal)mark(p.id,'⚽');
       }else if(x.yellowCard||x.redCard){
         mark(p.id,x.redCard?'🟥':'🟨');
-        d.events.push({key:'c'+p.id+min+!!x.redCard,text:`${x.redCard?'🟥 Rødt':'🟨 Gult'} kort: ${name} ${min}`});
+        d.events.push({key:'c'+p.id+min+!!x.redCard,m:min,i:x.redCard?'🟥':'🟨',text:`${x.redCard?'🟥 Rødt':'🟨 Gult'} kort: ${name} ${min}`});
       }
     }
     const roster=(sum.rosters||[]).find(r=>r.homeAway===side)?.roster||[];
@@ -217,7 +219,12 @@ function details(d,c,sum,seenAt=()=>true){
     d['x'+k]=roster.filter(p=>(p.starter||on(p))&&!off(p)).map(row);
     d['b'+k]=roster.filter(p=>!p.starter&&!on(p)).map(p=>p.athlete.shortName||p.athlete.displayName);
     d['g'+k]=goalLines;
-    for(const p of roster.filter(on))d.events.push({key:'s'+p.athlete.id,text:`🔄 ${team.abbreviation}: ${p.athlete.shortName||p.athlete.displayName} ind`});
+    if(timed){
+      for(const v of keys)if(v.type?.type?.startsWith('substitution')&&v.team?.id===team.id&&seenAt(v.clock?.displayValue)){
+        const min=v.clock?.displayValue||'', nm=q=>q?.athlete?.shortName||q?.athlete?.displayName||'';
+        d.events.push({key:'s'+v.participants?.[0]?.athlete?.id+min,m:min,i:'🔄',text:`🔄 ${team.abbreviation}: ${nm(v.participants?.[0])} ind for ${nm(v.participants?.[1])}`});
+      }
+    }else for(const p of roster.filter(on))d.events.push({key:'s'+p.athlete.id,m:'',i:'🔄',text:`🔄 ${team.abbreviation}: ${p.athlete.shortName||p.athlete.displayName} ind`});
   }
 }
 function list(id,title,players,logo,color,bench){
@@ -325,8 +332,8 @@ function boards(){
 }
 // Udseende (font, outline, farver) og valg af scoreboard fra dashboardet
 function applyCfg(c){
-  const key=JSON.stringify([c.look,c.board,c.only,c.stats]);if(key===cfgKey)return;cfgKey=key;
-  cfg={look:c.look||{},board:c.board||'tv',stats:c.stats||'panel'};
+  const key=JSON.stringify([c.look,c.board,c.only,c.stats,c.bs]);if(key===cfgKey)return;cfgKey=key;
+  cfg={look:c.look||{},board:c.board||'tv',stats:c.stats||'panel',bs:c.bs||{}};
   const L=cfg.look, r=[`body{font-family:'${L.font||'Barlow Condensed'}','Arial Narrow',sans-serif}`];
   if(L.tx)r.push(`#stage{color:${L.tx}}`);
   if(L.ol){
@@ -337,10 +344,19 @@ function applyCfg(c){
   if(L.bar)r.push(`#bar,#bar #mid,#fcbox,#strip .lg{background:${L.bar}!important}`);
   if(L.ac)r.push(`.xi b{color:${L.ac}}#goal{background:${L.ac}}#bar{border-left-color:${L.ac}!important;border-right-color:${L.ac}!important}#fcbox{border-right-color:${L.ac}}#htp h4{color:${L.ac}}`);
   if(L.b1&&L.b2)r.push(`#bg{background:linear-gradient(120deg,${L.b1},${L.b2})!important}`);
+  const B=cfg.bs;
+  if(B.size&&B.size!==100){const k=B.size/100;r.push(`#bar,#fx,#fcbox,#strip{transform:scale(${k});transform-origin:0 0}#scorers{transform:scale(${k});transform-origin:0 -120px}#else{transform:scale(${k});transform-origin:0 -245px}`)}
+  if(B.nc)r.push(`#bar .num,#fcbox .r span,#strip u{color:${B.nc}}`);
+  if(B.crests===false)r.push('#hl,#al,#fh,#fa{display:none!important}');
+  if(B.scorers===false)r.push('#scorers{display:none!important}');
+  if(B.clock===false)r.push('#time,#ftm,#stm{display:none!important}');
+  if(B.goalfx===false)r.push('#fx{display:none!important}');
+  if(B.popup===false)r.push('#goal{display:none!important}');
+  if(B.badge===false)r.push('#mt,#fcbox .lg,#strip .lg img{display:none!important}');
   $('dyn').textContent=r.join('\n');
   document.body.classList.toggle('board-fc',cfg.board==='fc');
   document.body.classList.toggle('board-uefa',cfg.board==='uefa');
-  document.body.classList.toggle('only',!!c.only||cfg.board!=='tv');
+  document.body.classList.toggle('only',!!c.only||cfg.board!=='tv'||VIEW==='scoreboard');
 }
 function extras(){
   statLine();drawSecond();boards();
@@ -363,7 +379,7 @@ function draw(){
   $('hn').style.borderColor=S.hc;$('an').style.borderColor=S.ac;
   $('hs').textContent=S.hs;$('as').textContent=S.as;
   const t=Math.max(0,now()), max=LIMIT[S.phase[0]]*60;
-  $('time').textContent=max&&t>max?max/60+'+'+mmss(t-max):mmss(t);
+  $('time').textContent=cfg.bs?.cf==='min'?(max&&t>max?max/60+'+'+(Math.floor((t-max)/60)+1)+"'":(Math.floor(t/60)+1)+"'"):(max&&t>max?max/60+'+'+mmss(t-max):mmss(t));
   $('time').style.display=['HT','FT','Før','Str'].includes(S.phase)?'none':'';
   $('phase').textContent={'1H':'1. HALVLEG','2H':'2. HALVLEG',HT:'PAUSE',FT:'SLUT'}[S.phase]||S.phase;
 }
@@ -394,7 +410,7 @@ function refresh(){
   if(last){
     if(n.hs>S.hs)shout(n.home,n.hl,n.hc);if(n.as>S.as)shout(n.away,n.al,n.ac);
     const old=new Set(last.events.map(x=>x.key));
-    for(const x of n.events)if(!old.has(x.key))banner(x.text);
+    for(const x of n.events)if(!old.has(x.key)&&!skips.has(x.key))banner(x.text);
   }
   S=n;last=n;
 }
@@ -467,7 +483,7 @@ async function poll(){
 function tick(){
   const wait=(+$('delay').value||0)*1000;
   while(queue.length&&(own||Date.now()-queue[0].t>=wait)){feed=queue.shift().d;feed.at=Date.now()}
-  autoPhase();refresh();
+  autoPhase();refresh();if(REP)report();
   draw();extras();
 }
 // Kun kickoff trykkes selv: pause, 2. halvleg og slut følger ESPN's mellemrum fra kickoff
@@ -486,6 +502,19 @@ function due(k){
   const src=wall.ko&&wall[k]?wall:obs.ko&&obs[k]?obs:null;
   return userKick&&src?userKick+src[k]-src.ko:Infinity;
 }
+// Hændelsesliste til dashboardet (kun dashboardets eget eksemplar sender den)
+const secs=m=>{const [b=0,x=0]=String(m).match(/\d+/g)?.map(Number)||[];return (b+x)*60};
+const halfNow=()=>({'1H':1,HT:1.5,'2H':2,'3ET':3,'4ET':4}[S.phase]||9);
+function report(){
+  if(!feed||Date.now()-lastRepAt<4000)return;
+  const all={};details(all,feed.c,feed.sum,()=>true);
+  const half=halfNow(), t=now();
+  const list=all.events.map(e=>({k:e.key,x:e.text,m:e.m||'',t:secs(e.m),i:e.i||'',d:own&&autoOn?reached(e.m,half,t):false})).sort((a,b)=>a.t-b.t);
+  const body=JSON.stringify({events:list});
+  if(body===lastRep)return;
+  lastRep=body;lastRepAt=Date.now();
+  fetch(`${API}?route=report&t=${T}`,{method:'POST',body}).catch(()=>{});
+}
 function autoPhase(){
   if(!own)return;
   const t=Date.now(), set=(phase,sec,run)=>Object.assign(S,{phase,sec,run,at:t});
@@ -496,6 +525,10 @@ function autoPhase(){
 function manual(a,at=Date.now()){
   const t=S.run?S.sec+(at-S.at)/1000:S.sec;
   const set=(phase,sec,run)=>{own=true;Object.assign(S,{phase,sec,run,at})};
+  if(a.startsWith('show:')){
+    if(feed){const all={};details(all,feed.c,feed.sum,()=>true);const e=all.events.find(x=>x.key===a.slice(5));if(e)banner(e.text)}
+    return;
+  }
   if(a==='test'){shout(S.home,S.hl,S.hc);return}
   if(a==='1'){set('1H',0,true);userKick=at}
   else if(a==='2')set('2H',2700,true);
@@ -527,7 +560,7 @@ let ver=-1, seen=-1;
 async function sync(){
   try{
     const c=await (await fetch(`${API}?route=state&t=${T}`)).json();
-    $('delay').value=c.delay;$('pred1').value=c.pred;applyCfg(c);
+    $('delay').value=c.delay;$('pred1').value=c.pred;skips=new Set(c.skips||[]);evBuf=c.buf??5;applyCfg(c);
     const ao=c.auto!==false;if(ao!==autoOn){autoOn=ao;last=null}
     if(c.v!==ver){ver=c.v;date=c.date;manHs=manAs=0;$('league').value=c.league;auto=c.match;queue=[];last=null;goals=[];hist=[];feed=null;own=false;userKick=0;obs={};wall={};prevPhase='';S.phase='Før';S.sec=0;S.run=false;S.hs=S.as=0;
       Object.assign(S,{others:[],xh:[],xa:[],gh:[],ga:[],bh:[],ba:[],events:[]});poll()}
