@@ -168,7 +168,7 @@ body.v-lineups #stage>*:not(.xi){display:none!important}
 const QS=new URLSearchParams(location.search), T=QS.get('t')||'', VIEW=QS.get('view')||'matchday', REP=QS.get('rep')==='1';
 document.body.classList.add('v-'+VIEW);
 const $=id=>document.getElementById(id);
-let autoOn=true, cfg={look:{},board:'tv',stats:'panel',bs:{}}, cfgKey='', manHs=0, manAs=0, evBuf=5, skips=new Set(), lastRep='', lastRepAt=0;
+let autoOn=true, cfg={look:{},board:'tv',stats:'panel',bs:{}}, cfgKey='', manHs=0, manAs=0, evBuf=5, skips=new Set(), lastRep='', lastRepAt=0, bi=null;
 const LIMIT={1:45,2:90,3:105,4:120};
 let S={home:'HJE',away:'UDE',hs:0,as:0,hc:'#888',ac:'#888',phase:'Før',sec:0,run:false,at:Date.now()};
 let date='', auto='', queue=[], last=null, goals=[], timer;
@@ -315,7 +315,7 @@ function htPanel(list){
   el.replaceChildren(...rows);
 }
 function statLine(){
-  const lag=Math.max(+$('delay').value||0,45)*1000, old=hist.filter(x=>Date.now()-x.t>=lag).pop();
+  const lag=Math.max(lag_(),45)*1000, old=hist.filter(x=>Date.now()-x.t>=lag).pop();
   const h=old||(hist[0]?.final?hist[0]:null), slot=Math.floor(Date.now()/6000);
   const show=h&&h.s.length&&(S.phase==='HT'||S.phase==='FT')&&(!h.final||S.phase==='FT');
   const on=show&&cfg.stats!=='off', strip=on&&cfg.stats==='strip';
@@ -480,8 +480,17 @@ async function poll(){
     $('msg').textContent=auto?'Følger kampen automatisk.':'';
   }catch(err){ $('msg').textContent='Kunne ikke hente data ('+(err.message||err)+'). Brug de manuelle knapper.'; }
 }
+// Hvor mange sekunder din stream er bagud: kickoff-tryk minus kickoff i ESPN's data
+function behindNow(){
+  if(!userKick)return null;
+  if(wall.ko){const s=Math.round((userKick-wall.ko)/1000);return s>=0&&s<600?{s,exact:true}:null}
+  if(obs.ko){const s=Math.round((userKick-obs.ko)/1000);return s>=0&&s<600?{s,exact:false}:null}
+  return null;
+}
+const lag=()=>bi?bi.s:(+$('delay').value||0), lag_=lag;
 function tick(){
-  const wait=(+$('delay').value||0)*1000;
+  bi=behindNow();
+  const wait=lag()*1000;
   while(queue.length&&(own||Date.now()-queue[0].t>=wait)){feed=queue.shift().d;feed.at=Date.now()}
   autoPhase();refresh();if(REP)report();
   draw();extras();
@@ -510,7 +519,7 @@ function report(){
   const all={};details(all,feed.c,feed.sum,()=>true);
   const half=halfNow(), t=now();
   const list=all.events.map(e=>({k:e.key,x:e.text,m:e.m||'',t:secs(e.m),i:e.i||'',d:own&&autoOn?reached(e.m,half,t):false})).sort((a,b)=>a.t-b.t);
-  const body=JSON.stringify({events:list});
+  const body=JSON.stringify({events:list,behind:bi?bi.s:null,exact:!!bi?.exact});
   if(body===lastRep)return;
   lastRep=body;lastRepAt=Date.now();
   fetch(`${API}?route=report&t=${T}`,{method:'POST',body}).catch(()=>{});

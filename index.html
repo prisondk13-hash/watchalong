@@ -21,7 +21,8 @@ label{margin-right:12px;white-space:nowrap}
   <div><button data-a="1">Kick off / Start 1. halvleg</button><button data-a="HT">HT</button><button data-a="2">Start 2. halvleg</button><button data-a="FT">FT</button></div>
   <div><button data-a="h">Mål hjemme</button><button data-a="a">Mål ude</button><button data-a="undo">Fjern sidste mål</button><button data-a="test">Test GOAL</button></div>
   <div>Dit ur: <input id="clock" value="64:20" size="6"><button id="set">Sæt uret</button><button data-a="-60">−1 min.</button><button data-a="+60">+1 min.</button><button data-a="-5">−5 sek.</button><button data-a="+5">+5 sek.</button><button data-a="auto">Følg ESPN-uret</button></div>
-  <p>Jeg er <input type="number" id="delay" value="0" min="0" style="width:60px"> sekunder bagud live <small>(bruges, når du ikke har trykket kickoff, til statistik og 2. kamp)</small></p>
+  <p id="behind"><small>Tryk Kick off for at måle, hvor langt efter live din stream er.</small></p>
+  <p>Manuelt: <input type="number" id="delay" value="0" min="0" style="width:60px"> sek. bagud <small>(bruges kun, før kickoff er trykket)</small></p>
   <p>Mit bud <input id="pred" value="0 - 0" size="6"> <span id="now">Ingen kamp valgt.</span></p>
  </div>
 </div>
@@ -122,10 +123,16 @@ async function find(){
 $('find').onclick=find;$('q').oninput=show;
 
 // Hændelser (leveres af overlayet i forhåndsvisningen)
+function showBehind(r){
+  const s=r.behind;
+  $('behind').textContent=s==null?'Tryk Kick off for at måle, hvor langt efter live din stream er.':`Din stream er ${r.exact?'':'ca. '}${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} bagud live.`;
+}
 async function events(){
-  if(!$('t-auto').classList.contains('on')||document.hidden)return;
+  if(document.hidden)return;
   try{
     const r=await (await fetch(API+'?route=report',{headers:H})).json(), buf=+$('buf').value||0;
+    showBehind(r);
+    if(!$('t-auto').classList.contains('on'))return;
     const rows=(r.events||[]).map(e=>{
       const row=el('div','',e.d?'ev done':'ev'),info=el('div'),sk=SK.has(e.k);
       info.append(el('div',e.x),el('small',`${e.m||'–'} · ${sk?'sprunget over':e.d?'vist':'vises ved '+mmss(e.t+buf)+' på dit ur'}`));
