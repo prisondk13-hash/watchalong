@@ -129,6 +129,29 @@ body.board-fc #bar,body.board-fc #scorers,body.board-fc #else,body.board-uefa #b
 #htp .row b{font-size:44px}#htp .mid small{display:block;font-size:20px;letter-spacing:2px;opacity:.85}
 #htp .dots{display:flex;gap:6px;justify-content:center;margin-top:6px}#htp .dots i{width:14px;height:14px;border-radius:50%}
 body.v-lineups #stage>*:not(.xi){display:none!important}
+.wbox{background:#363946;border-radius:14px;box-shadow:0 8px 24px #0006}
+#wscore,#wstats,#walert{position:absolute;display:none}
+#wscore{left:40px;top:40px;flex-direction:column;align-items:flex-start;gap:8px}
+#wscore .main{display:flex;align-items:center;height:68px;overflow:hidden}
+#wclk{padding:0 22px;font-size:34px;color:#b9bccb;background:#0003;height:100%;display:flex;align-items:center;min-width:110px;justify-content:center}
+#wscore .m{display:flex;align-items:center;gap:16px;padding:0 24px;font-size:42px;font-weight:700}
+#wscore img,#wstats .hd img,#walert img{border-radius:50%;background:#ffffff22;padding:5px;height:36px}
+#wlg{font-size:16px;letter-spacing:2px;padding:4px 12px;border-radius:8px}
+#wstats{right:40px;top:40px;width:620px;padding:18px 28px}
+#wstats .hd{display:flex;align-items:center;justify-content:space-between}
+#wstats .t{text-align:center;font-size:38px;letter-spacing:4px;font-weight:800}#wstats .t small{display:block;font-size:14px;letter-spacing:4px;opacity:.6;font-weight:600}
+#wstats .r{display:grid;grid-template-columns:80px 1fr 80px;align-items:center;padding:10px 0;border-top:1px solid #fff1;margin-top:8px}
+#wstats .r b{font-size:30px}#wstats .r b:last-child{text-align:right}
+#wstats .mid small{display:block;text-align:center;font-size:14px;letter-spacing:3px;opacity:.65}
+#wstats .bar{height:5px;border-radius:3px;background:#ff5470;margin-top:6px;overflow:hidden}#wstats .bar i{display:block;height:100%;background:#4f7cff}
+#walert{left:40px;bottom:40px;width:580px;opacity:0;transform:translateY(24px);transition:opacity .35s,transform .35s}
+#walert.on{opacity:1;transform:none}
+#walert .cr{width:100px;display:flex;align-items:center;justify-content:center;border-right:1px solid #fff2}#walert img{height:64px}
+#walert .tx{padding:14px 22px;flex:1}
+#wah{font-size:20px;letter-spacing:3px;font-weight:700;display:flex;align-items:center;gap:10px}#wad{width:12px;height:12px;border-radius:50%;display:block}
+#wnm{font-size:50px;font-weight:800;line-height:1.1;text-transform:uppercase}#wsb{font-size:24px;opacity:.8}
+body.v-score #wscore{display:flex}body.v-stats #wstats{display:block}body.v-alerts #walert{display:flex}
+body.v-score #stage>*:not(#wscore),body.v-stats #stage>*:not(#wstats),body.v-alerts #stage>*:not(#walert){display:none!important}
 </style>
 <div id="stage"><style id="dyn"></style><div id="bg"></div>
 <div id="head"><img id="ll" hidden alt=""><span id="ln"></span></div>
@@ -140,6 +163,9 @@ body.v-lineups #stage>*:not(.xi){display:none!important}
  <div class="t" id="ftm"></div></div></div>
 <div id="strip"><div class="lg"><img id="sl" hidden alt=""><span id="stm"></span></div>
  <div class="mt"><b id="shn"></b><u id="shs"></u><u id="sas"></u><b id="san"></b></div></div>
+<div id="wscore"><div class="wbox main"><div id="wclk"></div><div class="m"><img id="wh" hidden alt=""><b id="whn"></b><b id="wsc"></b><b id="wan"></b><img id="wa" hidden alt=""></div></div><div class="wbox" id="wlg"></div></div>
+<div id="wstats" class="wbox"><div class="hd"><img id="wsh" hidden alt=""><div class="t">MATCH STATS<small id="wsl"></small></div><img id="wsa" hidden alt=""></div><div id="wst"></div></div>
+<div id="walert" class="wbox"><div class="cr"><img id="wal" hidden alt=""></div><div class="tx"><div id="wah"><i id="wad"></i><span id="wat"></span></div><div id="wnm"></div><div id="wsb"></div></div></div>
 <div id="htp" hidden></div>
 <div id="bar"><div class="team" id="hn">HJE</div><img id="hl" hidden alt=""><div class="num" id="hs">0</div>
 <div id="mid"><div id="mt"><img id="ml2" hidden alt=""><span id="ml"></span></div><div id="phase">Før</div><div id="time">00:00</div></div>
@@ -205,11 +231,18 @@ function details(d,c,sum,seenAt=()=>true){
         const as=key?.participants?.[1]?.athlete?.displayName;
         const note=x.ownGoal?' (selvmål)':x.penaltyKick?' (str.)':'';
         goalLines.push(`⚽ ${name} ${min}${note}${as?' · assist '+as:''}`);
-        d.events.push({key:'g'+p.id+min,m:min,i:'⚽',text:`MÅL! ${name}${as?' (assist '+as+')':''}`});
+        d.events.push({key:'g'+p.id+min,m:min,i:'⚽',kind:'goal',side:k,pl:name,as:as||'',pen:!!x.penaltyKick,text:`MÅL! ${name}${as?' (assist '+as+')':''}`});
         if(!x.ownGoal)mark(p.id,'⚽');
       }else if(x.yellowCard||x.redCard){
         mark(p.id,x.redCard?'🟥':'🟨');
-        d.events.push({key:'c'+p.id+min+!!x.redCard,m:min,i:x.redCard?'🟥':'🟨',text:`${x.redCard?'🟥 Rødt':'🟨 Gult'} kort: ${name} ${min}`});
+        d.events.push({key:'c'+p.id+min+!!x.redCard,m:min,i:x.redCard?'🟥':'🟨',kind:x.redCard?'red':'yellow',side:k,pl:name,text:`${x.redCard?'🟥 Rødt':'🟨 Gult'} kort: ${name} ${min}`});
+      }
+    }
+    for(const v of keys){
+      const ty=v.type?.type||'', min=v.clock?.displayValue||'';
+      if(ty.includes('penalty')&&!ty.includes('scored')&&v.team?.id===team.id&&seenAt(min)){
+        const res=ty.includes('miss')?'misset':ty.includes('save')?'reddet':'dømt';
+        d.events.push({key:'p'+min+ty,m:min,i:'🎯',kind:'pen',side:k,pl:res,text:`🎯 Straffespark ${res} (${team.abbreviation}) ${min}`});
       }
     }
     const roster=(sum.rosters||[]).find(r=>r.homeAway===side)?.roster||[];
@@ -283,7 +316,7 @@ function emblem(url){
 }
 // Kampstatistik: vises forsinket, så den ikke løber foran dit tv-billede
 let hist=[];
-const STATS={expectedGoals:'EXPECTED GOALS (xG)',possessionPct:'BOLDBESIDDELSE %',totalShots:'SKUD',shotsOnTarget:'SKUD PÅ MÅL',wonCorners:'HJØRNESPARK',foulsCommitted:'FRISPARK BEGÅET',offsides:'OFFSIDE',saves:'REDNINGER'};
+const STATS={yellowCards:'GULE KORT',expectedGoals:'EXPECTED GOALS (xG)',possessionPct:'BOLDBESIDDELSE %',totalShots:'SKUD',shotsOnTarget:'SKUD PÅ MÅL',wonCorners:'HJØRNESPARK',foulsCommitted:'FRISPARK BEGÅET',offsides:'OFFSIDE',saves:'REDNINGER'};
 function stats(sum,c){
   const side=ha=>{
     const id=c.competitors.find(x=>x.homeAway===ha).team.id;
@@ -323,7 +356,52 @@ function statLine(){
   if(strip){const x=h.s[slot%h.s.length];$('stats').textContent=`${x.h}      ${STATS[x.k]}      ${x.a}`}
   htPanel(on&&cfg.stats==='panel'?h.s:null);
 }
+// Alerts: mål, kort og straffespark som kort i hjørnet (egen browserkilde: view=alerts)
+const ALERT={goal:['GOOOOL!','#ffc94d'],yellow:['GULT KORT','#ffd400'],red:['RØDT KORT','#ff4d4d'],pen:['STRAFFESPARK','#ff9f43']};
+let alertQ=[], alertBusy=false;
+function scoreAt(list,e){
+  let h=0,a=0;
+  for(const g of list.filter(v=>v.kind==='goal').sort((x,y)=>secs(x.m)-secs(y.m))){g.side==='h'?h++:a++;if(g===e||g.key===e.key)break}
+  return `${h} - ${a}`;
+}
+function alertShow(e,list,force){
+  if(!e.kind||(!force&&cfg.al?.[e.kind]===false))return;
+  alertQ.push({...e,sc:e.sc||scoreAt(list,e)});pump();
+}
+function pump(){
+  if(alertBusy||!alertQ.length)return;
+  alertBusy=true;
+  const e=alertQ.shift(), A=ALERT[e.kind], team=e.side==='h'?S.home:S.away, box=$('walert');
+  $('wat').textContent=[e.kind==='goal'&&e.pen?'MÅL PÅ STRAFFESPARK':A[0],e.m,e.kind==='goal'?e.sc:''].filter(Boolean).join(' · ');
+  $('wah').style.color=A[1];$('wad').style.background=A[1];
+  $('wnm').textContent=e.kind==='pen'?team:e.pl;
+  $('wsb').textContent=e.kind==='goal'?(e.as?'Assist: '+e.as:team):e.kind==='pen'?e.pl:team;
+  pic('wal',e.side==='h'?S.hl:S.al);
+  box.classList.add('on');
+  setTimeout(()=>{box.classList.remove('on');setTimeout(()=>{alertBusy=false;pump()},450)},(cfg.al?.dur||7)*1000);
+}
+// Statistik-widget (view=stats)
+const WS=[['possessionPct','POSSESSION'],['totalShots','SHOTS'],['shotsOnTarget','SHOTS ON TARGET'],['wonCorners','CORNERS'],['yellowCards','YELLOW CARDS'],['expectedGoals','EXPECTED GOALS']];
+function statsNow(){
+  const lagMs=Math.max(lag_(),45)*1000, old=hist.filter(x=>Date.now()-x.t>=lagMs).pop(), h=old||(hist[0]?.final?hist[0]:null);
+  return h&&(!h.final||S.phase==='FT')?h.s:null;
+}
+function renderWStats(){
+  const list=statsNow(), el=$('wst'), key=JSON.stringify([list,S.hl,S.al,$('ln').textContent]);
+  if(el.dataset.k===key)return;el.dataset.k=key;
+  pic('wsh',S.hl);pic('wsa',S.al);$('wsl').textContent=$('ln').textContent;
+  const mk=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text??'';if(cls)e.className=cls;return e};
+  el.replaceChildren(...WS.flatMap(([k,label])=>{
+    const x=list?.find(v=>v.k===k);if(!x)return[];
+    const h=parseFloat(x.h)||0,a=parseFloat(x.a)||0,pc=k==='possessionPct'&&!String(x.h).includes('%')?'%':'';
+    const r=mk('div','','r'),mid=mk('div','','mid'),bar=mk('div','','bar'),fill=mk('i');
+    fill.style.width=(h+a?100*h/(h+a):50)+'%';bar.append(fill);mid.append(mk('small',label),bar);
+    r.append(mk('b',x.h+pc),mid,mk('b',x.a+pc));return[r];
+  }));
+}
 function boards(){
+  for(const [id,v] of [['wclk',$('time').style.display==='none'?$('phase').textContent:$('time').textContent],['whn',S.home],['wan',S.away],['wsc',S.hs+' - '+S.as],['wlg','● '+$('ln').textContent.toUpperCase()]])$(id).textContent=v;
+  pic('wh',S.hl);pic('wa',S.al);renderWStats();
   const clk=$('time').style.display==='none'?$('phase').textContent:$('time').textContent;
   for(const [id,v] of [['fhn',S.home],['fan',S.away],['fhs',S.hs],['fas',S.as],['ftm',clk],['stm',clk],['shn',S.home],['san',S.away],['shs',S.hs],['sas',S.as]])$(id).textContent=v;
   pic('fh',S.hl);pic('fa',S.al);pic('fl',emblem(S.ll));pic('sl',emblem(S.ll));
@@ -332,8 +410,8 @@ function boards(){
 }
 // Udseende (font, outline, farver) og valg af scoreboard fra dashboardet
 function applyCfg(c){
-  const key=JSON.stringify([c.look,c.board,c.only,c.stats,c.bs]);if(key===cfgKey)return;cfgKey=key;
-  cfg={look:c.look||{},board:c.board||'tv',stats:c.stats||'panel',bs:c.bs||{}};
+  const key=JSON.stringify([c.look,c.board,c.only,c.stats,c.bs,c.al]);if(key===cfgKey)return;cfgKey=key;
+  cfg={look:c.look||{},board:c.board||'tv',stats:c.stats||'panel',bs:c.bs||{},al:c.al||{}};
   const L=cfg.look, r=[`body{font-family:'${L.font||'Barlow Condensed'}','Arial Narrow',sans-serif}`];
   if(L.tx)r.push(`#stage{color:${L.tx}}`);
   if(L.ol){
@@ -346,6 +424,9 @@ function applyCfg(c){
   if(L.b1&&L.b2)r.push(`#bg{background:linear-gradient(120deg,${L.b1},${L.b2})!important}`);
   const B=cfg.bs;
   if(B.size&&B.size!==100){const k=B.size/100;r.push(`#bar,#fx,#fcbox,#strip{transform:scale(${k});transform-origin:0 0}#scorers{transform:scale(${k});transform-origin:0 -120px}#else{transform:scale(${k});transform-origin:0 -245px}`)}
+  if(B.size&&B.size!==100){const k=B.size/100;r.push(`#wscore{transform:scale(${k});transform-origin:0 0}#wstats{transform:scale(${k});transform-origin:100% 0}#walert{transform-origin:0 100%}#walert.on{transform:scale(${k})}`)}
+  if(B.crests===false)r.push('#wh,#wa,#wal,#wsh,#wsa{display:none!important}');
+  if(L.bar)r.push(`.wbox{background:${L.bar}!important}`);
   if(B.nc)r.push(`#bar .num,#fcbox .r span,#strip u{color:${B.nc}}`);
   if(B.crests===false)r.push('#hl,#al,#fh,#fa{display:none!important}');
   if(B.scorers===false)r.push('#scorers{display:none!important}');
@@ -410,7 +491,7 @@ function refresh(){
   if(last){
     if(n.hs>S.hs)shout(n.home,n.hl,n.hc);if(n.as>S.as)shout(n.away,n.al,n.ac);
     const old=new Set(last.events.map(x=>x.key));
-    for(const x of n.events)if(!old.has(x.key)&&!skips.has(x.key))banner(x.text);
+    for(const x of n.events)if(!old.has(x.key)&&!skips.has(x.key)){banner(x.text);alertShow(x,n.events)}
   }
   S=n;last=n;
 }
@@ -535,7 +616,12 @@ function manual(a,at=Date.now()){
   const t=S.run?S.sec+(at-S.at)/1000:S.sec;
   const set=(phase,sec,run)=>{own=true;Object.assign(S,{phase,sec,run,at})};
   if(a.startsWith('show:')){
-    if(feed){const all={};details(all,feed.c,feed.sum,()=>true);const e=all.events.find(x=>x.key===a.slice(5));if(e)banner(e.text)}
+    if(feed){const all={};details(all,feed.c,feed.sum,()=>true);const e=all.events.find(x=>x.key===a.slice(5));if(e){banner(e.text);alertShow(e,all.events,true)}}
+    return;
+  }
+  if(a.startsWith('test-')){
+    const k=a.slice(5);
+    alertShow({kind:k,side:'h',pl:k==='pen'?'dømt':'Mbappé',as:k==='goal'?'Vinicius Jr.':'',m:"12'",sc:'1 - 0'},[],true);
     return;
   }
   if(a==='test'){shout(S.home,S.hl,S.hc);return}

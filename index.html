@@ -26,7 +26,7 @@ label{margin-right:12px;white-space:nowrap}
   <p>Mit bud <input id="pred" value="0 - 0" size="6"> <span id="now">Ingen kamp valgt.</span></p>
  </div>
 </div>
-<div id="tabs"><button data-tab="auto" class="on">Auto-mode</button><button data-tab="queue">Kamp-kø</button><button data-tab="obs">OBS</button><button data-tab="sd">Stream Deck</button><button data-tab="look">Udseende</button></div>
+<div id="tabs"><button data-tab="auto" class="on">Auto-mode</button><button data-tab="queue">Kamp-kø</button><button data-tab="obs">OBS</button><button data-tab="sd">Stream Deck</button><button data-tab="look">Udseende</button><button data-tab="alerts">Alerts</button></div>
 
 <section id="t-auto" class="on">
  <p><label><input type="checkbox" id="auto" checked> Auto-mode: mål, kort og udskiftninger kommer af sig selv ved slutningen af deres minut</label></p>
@@ -55,6 +55,12 @@ label{margin-right:12px;white-space:nowrap}
  <div id="hooks"></div>
 </section>
 
+<section id="t-alerts">
+ <p>Tre små widgets, hver som sin egen browserkilde (links under OBS): <b>Stilling</b> (øverst til venstre), <b>Statistik</b> (øverst til højre) og <b>Alerts</b> (nederst til venstre). Alerts vises, når en hændelse når dit ur.</p>
+ <p id="alw"></p>
+ <p>Vis hver alert i <input type="number" id="aldur" value="7" min="3" max="20" style="width:55px"> sek.</p>
+ <p>Test: <button data-a="test-goal">Mål</button><button data-a="test-yellow">Gult kort</button><button data-a="test-red">Rødt kort</button><button data-a="test-pen">Straffespark</button></p>
+</section>
 <section id="t-look">
  <h3>Scoreboard</h3>
  <p>Stil <select id="board"><option value="tv">TV-bjælke</option><option value="fc">FC-boks</option><option value="uefa">UEFA-stribe</option></select>
@@ -73,7 +79,7 @@ const LIGA={'eng.1':'Premier League','esp.1':'La Liga','den.1':'Superligaen','ge
 const FONTS=['Barlow Condensed','Oswald','Bebas Neue','Anton','Teko','Rajdhani','Montserrat','Roboto Condensed'];
 const COL=[['tx','Tekst'],['bar','Scorebjælke'],['ac','Accent'],['b1','Baggrund 1'],['b2','Baggrund 2']];
 const FLAGS=[['crests','Klublogoer'],['scorers','Målscorere under scoren'],['clock','Ur'],['goalfx','GOAL-animation'],['popup','Pop-up ved hændelser'],['badge','Ligalogo']];
-let matches=[],Q=[],L={},BS={},SK=new Set(),CUR=null,TOKEN='',HOOK='',ST={};
+let AL={},matches=[],Q=[],L={},BS={},SK=new Set(),CUR=null,TOKEN='',HOOK='',ST={};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text??'';if(cls)e.className=cls;return e};
 const post=data=>fetch(API+'?route=state',{method:'POST',headers:{'Content-Type':'application/json',...H},body:JSON.stringify(data)});
 const mmss=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
@@ -183,11 +189,20 @@ function fillLook(){
   for(const [k] of FLAGS)$('b_'+k).checked=BS[k]!==false;
 }
 
+// Alerts
+const ALF=[['goal','Mål'],['yellow','Gule kort'],['red','Røde kort'],['pen','Straffespark']], saveAL=()=>post({al:AL});
+for(const [k,name] of ALF){
+  const lab=el('label',' '+name),c=document.createElement('input');c.type='checkbox';c.id='a_'+k;c.checked=true;
+  c.onchange=()=>{if(c.checked)delete AL[k];else AL[k]=false;saveAL()};lab.prepend(c);$('alw').append(lab);
+}
+$('aldur').onchange=()=>{AL.dur=+$('aldur').value;saveAL()};
+
 // Links
 function links(){
   const base=v=>new URL('overlay.html?t='+TOKEN+'&view='+v,location.href).href;
   $('obs').replaceChildren(copyRow('Matchday: lineups, scoreboard, webcam- og chatfelt og baggrund',base('matchday')),
-    copyRow('Kun scoreboard (gennemsigtig)',base('scoreboard')),copyRow('Kun lineups (gennemsigtig)',base('lineups')));
+    copyRow('Kun scoreboard (gennemsigtig)',base('scoreboard')),copyRow('Kun lineups (gennemsigtig)',base('lineups')),
+    copyRow('Widget: stilling (øverst til venstre)',base('score')),copyRow('Widget: statistik (øverst til højre)',base('stats')),copyRow('Widget: alerts (nederst til venstre)',base('alerts')));
   const hooks=[['1','Kick off / Start 1. halvleg'],['2','Start 2. halvleg'],['HT','Pause (HT)'],['FT','Slut (FT)'],['h','Mål hjemme'],['a','Mål ude'],['undo','Fjern sidste mål'],['toggle-auto','Auto-mode til/fra']];
   $('hooks').replaceChildren(...hooks.map(([a,n])=>copyRow(n,`${API}?route=hook&k=${HOOK}&a=${encodeURIComponent(a)}`)));
 }
@@ -196,6 +211,7 @@ async function load(){
   $('auto').checked=ST.auto!==false;$('buf').value=ST.buf??5;$('board').value=ST.board||'tv';$('stsel').value=ST.stats||'panel';
   $('delay').value=ST.delay||0;$('pred').value=ST.pred||'0 - 0';L=ST.look||{};BS=ST.bs||{};Q=ST.queue||[];SK=new Set(ST.skips||[]);
   if(ST.match){CUR={league:ST.league,id:ST.match,name:ST.mname||'Valgt kamp',date:ST.date};$('now').textContent='Viser: '+CUR.name}
+  AL=ST.al||{};$('aldur').value=AL.dur||7;for(const [k] of ALF)$('a_'+k).checked=AL[k]!==false;
   fillLook();renderQ();
 }
 async function boot(){
