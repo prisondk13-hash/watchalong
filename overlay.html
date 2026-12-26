@@ -356,8 +356,8 @@ function htPanel(list){
   el.replaceChildren(...rows);
 }
 function statLine(){
-  const lag=Math.max(lag_(),45)*1000, old=hist.filter(x=>Date.now()-x.t>=lag).pop();
-  const h=old||(hist[0]?.final?hist[0]:null), slot=Math.floor(Date.now()/6000);
+  const lag=lag_()*1000, old=hist.filter(x=>Date.now()-x.t>=lag).pop();
+  const h=old||hist[0]||null, slot=Math.floor(Date.now()/6000);
   const show=h&&h.s.length&&(S.phase==='HT'||S.phase==='FT')&&(!h.final||S.phase==='FT');
   const pop=popUntil>Date.now()&&hist.length&&hist[hist.length-1].s.length, hs=pop?hist[hist.length-1]:h, on=pop||(show&&cfg.stats!=='off'), strip=!pop&&on&&cfg.stats==='strip';
   $('stats').hidden=!strip;
@@ -391,7 +391,7 @@ function pump(){
 // Statistik-widget (view=stats)
 const WS=[['possessionPct','POSSESSION'],['totalShots','SHOTS'],['shotsOnTarget','SHOTS ON TARGET'],['wonCorners','CORNERS'],['yellowCards','YELLOW CARDS'],['expectedGoals','EXPECTED GOALS']];
 function statsNow(){
-  const lagMs=Math.max(lag_(),45)*1000, old=hist.filter(x=>Date.now()-x.t>=lagMs).pop(), h=old||(hist[0]?.final?hist[0]:null);
+  const lagMs=lag_()*1000, old=hist.filter(x=>Date.now()-x.t>=lagMs).pop(), h=old||hist[0]||null;
   return h&&(!h.final||S.phase==='FT')?h.s:null;
 }
 function renderWStats(){
