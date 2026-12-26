@@ -12,6 +12,7 @@ h3{margin:14px 0 4px;color:#00ff85;font-size:14px}small{color:#bbb}
 .ev{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #fff2}.ev.done{opacity:.45}.ev div{flex:1}
 .link{margin:6px 0}.link input{width:min(560px,70%)}
 label{margin-right:12px;white-space:nowrap}
+#pad{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0}#pad button{padding:14px 6px}#pad button.bench{opacity:.6;font-size:13px}
 </style>
 <script src="config.js"></script>
 <body>
@@ -24,19 +25,34 @@ label{margin-right:12px;white-space:nowrap}
   <p id="behind"><small>Tryk Kick off for at måle, hvor langt efter live din stream er.</small></p>
   <p>Manuelt: <input type="number" id="delay" value="0" min="0" style="width:60px"> sek. bagud <small>(bruges kun, før kickoff er trykket)</small></p>
   <p>Mit bud <input id="pred" value="0 - 0" size="6"> <span id="now">Ingen kamp valgt.</span></p>
+  <p>Vis: <label><input type="checkbox" class="vis" data-k="score" checked> Score</label><label><input type="checkbox" class="vis" data-k="lineups" checked> Lineups</label><label><input type="checkbox" class="vis" data-k="stats" checked> Statistik</label><label><input type="checkbox" class="vis" data-k="alerts" checked> Alerts</label><label><input type="checkbox" class="vis" data-k="pred" checked> Bud</label> <button id="showall">Vis alt</button> <button data-a="stats-pop">Vis stats nu</button></p>
  </div>
 </div>
-<div id="tabs"><button data-tab="auto" class="on">Auto-mode</button><button data-tab="queue">Kamp-kø</button><button data-tab="obs">OBS</button><button data-tab="sd">Stream Deck</button><button data-tab="look">Udseende</button><button data-tab="alerts">Alerts</button></div>
+<div id="tabs"><button data-tab="auto" class="on">Auto-mode</button><button data-tab="queue">Kamp-kø</button><button data-tab="pad">Spillere</button><button data-tab="obs">OBS</button><button data-tab="sd">Stream Deck</button><button data-tab="look">Udseende</button><button data-tab="alerts">Alerts</button></div>
 
 <section id="t-auto" class="on">
- <p><label><input type="checkbox" id="auto" checked> Auto-mode: mål, kort og udskiftninger kommer af sig selv ved slutningen af deres minut</label></p>
- <p>Vent <input type="number" id="buf" value="5" min="0" max="60" style="width:55px"> sek. efter minuttets slutning <small>(så noget ikke vises for tidligt)</small></p>
- <input type="date" id="date"> <button id="find">Find kampe</button> <input id="q" placeholder="Søg på et hold, fx Madrid">
- <div id="list"></div>
- <h3>Hændelser i den valgte kamp</h3><small>Tryk "Vis nu" for at vise et banner med det samme, eller "Spring over" for at skjule det. Tryk kickoff, før uret kører.</small>
- <div id="events"><small>Vælg en kamp.</small></div>
+ <div id="a-list">
+  <input type="date" id="date"> <button id="find">Find kampe</button> <input id="q" placeholder="Søg på et hold, fx Madrid">
+  <div id="list"></div>
+ </div>
+ <div id="a-match" hidden>
+  <button id="change">← Skift kamp</button>
+  <h3 id="mname" style="font-size:20px;color:#fff"></h3>
+  <p id="behind2"></p>
+  <p><label><input type="checkbox" id="auto" checked> Vis hændelser af sig selv ved slutningen af deres minut</label></p>
+  <p>Vent <input type="number" id="buf" value="5" min="0" max="60" style="width:55px"> sek. efter minuttets slutning <small>(så noget ikke vises for tidligt)</small></p>
+  <small>Tryk "Vis nu" for at vise en hændelse med det samme, eller "Spring over" for at skjule den. Tryk kickoff, før uret kører.</small>
+  <div id="events"><small>Venter på hændelser …</small></div>
+ </div>
 </section>
 
+<section id="t-pad">
+ <p>Klik på, hvem der scorede, og bagefter hvem der lavede assist. <b>Slå auto-mode fra</b> først, ellers er det ESPN, der tæller. Du kan også give spilleren et gult eller rødt kort.</p>
+ <p><label><input type="radio" name="pk" value="ps" checked> Mål</label><label><input type="radio" name="pk" value="yc"> Gult kort</label><label><input type="radio" name="pk" value="rc"> Rødt kort</label>
+ <button id="ph" class="on">Hjemmehold</button><button id="pa">Udehold</button> <button id="pn">Ingen assist</button></p>
+ <p id="pstate"><small>Vælg en kamp, så kommer lineup frem her (kan tage lidt).</small></p>
+ <div id="pad"></div>
+</section>
 <section id="t-queue">
  <p>Sæt kampe i kø, hvis du ser flere efter hinanden. Når du indlæser en kamp, nulstilles score og ur.</p>
  <button id="qsave">Gem nuværende kamp</button> <button id="qnext">Næste kamp ▶</button>
@@ -79,7 +95,7 @@ const LIGA={'eng.1':'Premier League','esp.1':'La Liga','den.1':'Superligaen','ge
 const FONTS=['Barlow Condensed','Oswald','Bebas Neue','Anton','Teko','Rajdhani','Montserrat','Roboto Condensed'];
 const COL=[['tx','Tekst'],['bar','Scorebjælke'],['ac','Accent'],['b1','Baggrund 1'],['b2','Baggrund 2']];
 const FLAGS=[['crests','Klublogoer'],['scorers','Målscorere under scoren'],['clock','Ur'],['goalfx','GOAL-animation'],['popup','Pop-up ved hændelser'],['badge','Ligalogo']];
-let AL={},matches=[],Q=[],L={},BS={},SK=new Set(),CUR=null,TOKEN='',HOOK='',ST={};
+let LU={h:[],a:[]},padSide='h',assisting=null,AL={},matches=[],Q=[],L={},BS={},SK=new Set(),CUR=null,TOKEN='',HOOK='',ST={};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text??'';if(cls)e.className=cls;return e};
 const post=data=>fetch(API+'?route=state',{method:'POST',headers:{'Content-Type':'application/json',...H},body:JSON.stringify(data)});
 const mmss=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
@@ -98,9 +114,11 @@ $('delay').onchange=()=>post({delay:+$('delay').value});$('pred').onchange=()=>p
 $('auto').onchange=()=>post({auto:$('auto').checked});$('buf').onchange=()=>post({buf:+$('buf').value});
 
 // Kampe
+function showMatch(){$('a-list').hidden=true;$('a-match').hidden=false;$('mname').textContent=CUR?.name||'Valgt kamp'}
+$('change').onclick=()=>{$('a-match').hidden=true;$('a-list').hidden=false};
 function pick(m,date){
   CUR={league:m.league,id:m.id,name:m.name,date};SK.clear();
-  post({league:m.league,match:m.id,date,mname:m.name});$('now').textContent='Viser: '+m.name;
+  post({league:m.league,match:m.id,date,mname:m.name});$('now').textContent='Viser: '+m.name;showMatch();
 }
 function show(){
   const hits=matches.filter(m=>m.name.toLowerCase().includes($('q').value.toLowerCase())),out=[];
@@ -131,17 +149,18 @@ $('find').onclick=find;$('q').oninput=show;
 // Hændelser (leveres af overlayet i forhåndsvisningen)
 function showBehind(r){
   const s=r.behind;
-  $('behind').textContent=s==null?'Tryk Kick off for at måle, hvor langt efter live din stream er.':`Din stream er ${r.exact?'':'ca. '}${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} bagud live.`;
+  $('behind2').textContent=$('behind').textContent=s==null?'Tryk Kick off for at måle, hvor langt efter live din stream er.':`Din stream er ${r.exact?'':'ca. '}${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} bagud live.`;
 }
 async function events(){
   if(document.hidden)return;
   try{
     const r=await (await fetch(API+'?route=report',{headers:H})).json(), buf=+$('buf').value||0;
     showBehind(r);
+    const lk=JSON.stringify(r.lineup||{});if(lk!==JSON.stringify(LU)){LU=r.lineup||{h:[],a:[]};renderPad();renderHooks()}
     if(!$('t-auto').classList.contains('on'))return;
     const rows=(r.events||[]).map(e=>{
       const row=el('div','',e.d?'ev done':'ev'),info=el('div'),sk=SK.has(e.k);
-      info.append(el('div',e.x),el('small',`${e.m||'–'} · ${sk?'sprunget over':e.d?'vist':'vises ved '+mmss(e.t+buf)+' på dit ur'}`));
+      info.append(el('div',(e.s==='h'?'[Hjemme] ':e.s==='a'?'[Ude] ':'')+e.x),el('small',`${e.m||'–'} · ${sk?'sprunget over':e.d?'vist':'vises ved '+mmss(e.t+buf)+' på dit ur'}`));
       const now=el('button','Vis nu'),skip=el('button','Spring over');
       now.onclick=()=>post({action:'show:'+e.k});skip.onclick=()=>{SK.add(e.k);post({skip:e.k});events()};
       row.append(el('span',e.i),info,now,skip);return row;
@@ -150,6 +169,41 @@ async function events(){
   }catch{}
 }
 setInterval(events,3000);
+
+// Spillere: mål, assist og kort
+const pkind=()=>document.querySelector('input[name=pk]:checked').value;
+function renderPad(){
+  const list=LU[padSide]||[],box=$('pad'),key=JSON.stringify([list,padSide,assisting]);
+  if(box.dataset.k===key)return;box.dataset.k=key;
+  box.replaceChildren(...list.map((p,i)=>{
+    const b=el('button',`${p.nr} ${p.name}`,p.st?'':'bench');
+    b.onclick=()=>{
+      if(assisting){post({action:`pa:${padSide}:${i+1}`});$('pstate').textContent=`Mål: ${assisting} · assist ${p.name}`;assisting=null;renderPad();return}
+      post({action:`${pkind()}:${padSide}:${i+1}`});
+      if(pkind()==='ps'){assisting=p.name;$('pstate').textContent=`Scorer: ${p.name}. Vælg assist, eller tryk "Ingen assist".`}
+      else $('pstate').textContent=`${pkind()==='yc'?'Gult':'Rødt'} kort: ${p.name}`;
+      renderPad();
+    };
+    return b;
+  }));
+  if(!list.length)box.textContent='Ingen spillerliste endnu. Vælg en kamp, og hold forhåndsvisningen åben.';
+}
+for(const [id,s] of [['ph','h'],['pa','a']])$(id).onclick=()=>{if(assisting)return;padSide=s;$('ph').classList.toggle('on',s==='h');$('pa').classList.toggle('on',s==='a');renderPad()};
+$('pn').onclick=()=>{post({action:'pn'});assisting=null;$('pstate').textContent='Mål uden assist.';renderPad()};
+
+// Visning til/fra
+const visState=()=>{const v={};document.querySelectorAll('.vis').forEach(c=>{if(!c.checked)v[c.dataset.k]=false});return v};
+document.querySelectorAll('.vis').forEach(c=>c.onchange=()=>post({vis:visState()}));
+$('showall').onclick=()=>{document.querySelectorAll('.vis').forEach(c=>c.checked=true);post({vis:{}})};
+async function syncState(){
+  if(document.hidden)return;
+  try{
+    const st=await (await fetch(API+'?route=state',{headers:H})).json();
+    document.querySelectorAll('.vis').forEach(c=>c.checked=(st.vis||{})[c.dataset.k]!==false);
+    $('auto').checked=st.auto!==false;
+  }catch{}
+}
+setInterval(syncState,5000);
 
 // Kamp-kø
 function saveQ(){post({queue:Q});renderQ()}
@@ -197,20 +251,34 @@ for(const [k,name] of ALF){
 }
 $('aldur').onchange=()=>{AL.dur=+$('aldur').value;saveAL()};
 
+// Stream Deck
+const hookUrl=a=>`${API}?route=hook&k=${HOOK}&a=${encodeURIComponent(a)}`;
+const HK=[['1','Kick off / Start 1. halvleg'],['2','Start 2. halvleg'],['HT','Pause (HT)'],['FT','Slut (FT)'],['h','Mål hjemme (uden navn)'],['a','Mål ude (uden navn)'],['undo','Fjern sidste mål'],['toggle-auto','Auto-mode til/fra'],
+ ['stats-pop','Vis statistik nu (12 sek.)'],['vis:score','Score til/fra'],['vis:lineups','Lineups til/fra'],['vis:stats','Statistik til/fra'],['vis:alerts','Alerts til/fra'],['vis:pred','Bud til/fra'],
+ ['solo:stats','Vis kun statistik'],['solo:score','Vis kun score'],['solo:lineups','Vis kun lineups'],['show-all','Vis alt igen'],['+5','Ur +5 sek.'],['-5','Ur −5 sek.'],['+60','Ur +1 min.'],['-60','Ur −1 min.'],['test-goal','Test mål-alert']];
+function renderHooks(){
+  const group=(title,make)=>{
+    const d=document.createElement('details');d.append(el('summary',title));
+    for(let i=1;i<=11;i++){const side=make.side,p=(LU[side]||[])[i-1];d.append(copyRow(`${i}. ${p?p.nr+' '+p.name:'(lineup mangler endnu)'}`,hookUrl(`${make.pre}${i}`)))}
+    return d;
+  };
+  const pl=[['Mål – hjemmehold (11 knapper, fx 5+5+1)',{pre:'ps:h:',side:'h'}],['Assist – hjemmehold',{pre:'pa:h:',side:'h'}],['Mål – udehold',{pre:'ps:a:',side:'a'}],['Assist – udehold',{pre:'pa:a:',side:'a'}],
+    ['Gult kort – hjemmehold',{pre:'yc:h:',side:'h'}],['Gult kort – udehold',{pre:'yc:a:',side:'a'}],['Rødt kort – hjemmehold',{pre:'rc:h:',side:'h'}],['Rødt kort – udehold',{pre:'rc:a:',side:'a'}]];
+  $('hooks').replaceChildren(...HK.map(([a,n])=>copyRow(n,hookUrl(a))),el('h3','Spillerknapper (slå auto-mode fra)'),copyRow('Ingen assist',hookUrl('pn')),...pl.map(([t,m])=>group(t,m)));
+}
 // Links
 function links(){
   const base=v=>new URL('overlay.html?t='+TOKEN+'&view='+v,location.href).href;
   $('obs').replaceChildren(copyRow('Matchday: lineups, scoreboard, webcam- og chatfelt og baggrund',base('matchday')),
     copyRow('Kun scoreboard (gennemsigtig)',base('scoreboard')),copyRow('Kun lineups (gennemsigtig)',base('lineups')),
     copyRow('Widget: stilling (øverst til venstre)',base('score')),copyRow('Widget: statistik (øverst til højre)',base('stats')),copyRow('Widget: alerts (nederst til venstre)',base('alerts')));
-  const hooks=[['1','Kick off / Start 1. halvleg'],['2','Start 2. halvleg'],['HT','Pause (HT)'],['FT','Slut (FT)'],['h','Mål hjemme'],['a','Mål ude'],['undo','Fjern sidste mål'],['toggle-auto','Auto-mode til/fra']];
-  $('hooks').replaceChildren(...hooks.map(([a,n])=>copyRow(n,`${API}?route=hook&k=${HOOK}&a=${encodeURIComponent(a)}`)));
+  renderHooks();
 }
 async function load(){
   ST=await (await fetch(API+'?route=state',{headers:H})).json();
   $('auto').checked=ST.auto!==false;$('buf').value=ST.buf??5;$('board').value=ST.board||'tv';$('stsel').value=ST.stats||'panel';
   $('delay').value=ST.delay||0;$('pred').value=ST.pred||'0 - 0';L=ST.look||{};BS=ST.bs||{};Q=ST.queue||[];SK=new Set(ST.skips||[]);
-  if(ST.match){CUR={league:ST.league,id:ST.match,name:ST.mname||'Valgt kamp',date:ST.date};$('now').textContent='Viser: '+CUR.name}
+  if(ST.match){CUR={league:ST.league,id:ST.match,name:ST.mname||'Valgt kamp',date:ST.date};$('now').textContent='Viser: '+CUR.name;showMatch()}
   AL=ST.al||{};$('aldur').value=AL.dur||7;for(const [k] of ALF)$('a_'+k).checked=AL[k]!==false;
   fillLook();renderQ();
 }
