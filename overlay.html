@@ -158,6 +158,7 @@ body.v-score #stage>*:not(#wscore),body.v-stats #stage>*:not(#wstats),body.v-ale
 .xi h2 span,.xi p span{min-width:0;overflow:hidden;white-space:nowrap}.xi h2 span,.xi p span{flex:1 1 0}.xi h2 small{flex:none}
 #whn,#wan,#wlg,#wnm,#wsb,#wsl,#wat,#ftm,#fhn,#fan,#shn,#san,#stm{min-width:0;overflow:hidden;white-space:nowrap}
 #walert .tx{min-width:0}#fcbox em,#fcbox .r{min-width:0}#fcbox em{flex:1;overflow:hidden}
+body:not(.ready) #stage{visibility:hidden}
 </style>
 <div id="stage"><style id="dyn"></style><div id="bg"></div>
 <div id="head"><img id="ll" hidden alt=""><span id="ln"></span></div>
@@ -200,7 +201,7 @@ body.v-score #stage>*:not(#wscore),body.v-stats #stage>*:not(#wstats),body.v-ale
 const QS=new URLSearchParams(location.search), T=QS.get('t')||'', VIEW=QS.get('view')||'matchday', REP=QS.get('rep')==='1';
 document.body.classList.add('v-'+VIEW);
 const $=id=>document.getElementById(id);
-let autoOn=true, cfg={look:{},board:'tv',stats:'panel',bs:{}}, cfgKey='', manHs=0, manAs=0, evBuf=5, skips=new Set(), lastRep='', lastRepAt=0, bi=null, manEv=[], pending=null, popUntil=0, curAlert=null, srvOff=0, restored=false, fitGen=0;
+let autoOn=true, cfg={look:{},board:'tv',stats:'panel',bs:{}}, cfgKey='', manHs=0, manAs=0, evBuf=5, skips=new Set(), lastRep='', lastRepAt=0, bi=null, manEv=[], pending=null, popUntil=0, curAlert=null, srvOff=0, restored=false, fitGen=0, offs=[], lastTrans=0, restoredBi=null;
 const LIMIT={1:45,2:90,3:105,4:120};
 let S={home:'HJE',away:'UDE',hs:0,as:0,hc:'#888',ac:'#888',phase:'Før',sec:0,run:false,at:Date.now()};
 let date='', auto='', queue=[], last=null, goals=[], timer;
@@ -502,8 +503,9 @@ function refresh(){
     if(!autoOn)applyManual(n);
   }else{
     details(n,n.c,n.sum);
-    // ESPN har kun hele minutter: behold det lokale ur ved små afvigelser
-    if(n.phase===S.phase&&n.run&&S.run&&Math.abs(n.sec+(Date.now()-n.at)/1000-now())<60)Object.assign(n,clock);
+    // ESPN bruges kun til hændelser, pause og slut, aldrig til minutterne: uret er dit eget (kickoff eller 'Sæt uret')
+    const keep=n.phase==='HT'||n.phase==='FT';
+    Object.assign(n,{phase:keep?n.phase:'Før',sec:keep?(n.phase==='HT'?2700:n.sec):0,run:false,at:Date.now()});
   }
   if(last){
     if(n.hs>S.hs)shout(n.home,n.hl,n.hc);if(n.as>S.as)shout(n.away,n.al,n.ac);
@@ -529,7 +531,7 @@ function parse(e){
 async function get(path){
   const r=await fetch(`${API}?route=espn&t=${T}&path=${encodeURIComponent(path)}`);
   if(!r.ok)throw 'fejl '+r.status;
-  return r.json();
+  const j=await r.json();j.__t=+r.headers.get('x-fetched')||0;return j;
 }
 // 2. kamp: vises på skift med dit bud
 let second={lg:'',id:'',e:null};
@@ -565,7 +567,7 @@ async function poll(){
     sel.value=auto;
     const e=events.find(x=>x.id===auto);
     if(e){
-      const d=Object.assign(parse(e),{ll}), t=Date.now(), id=auto;
+      const d=Object.assign(parse(e),{ll,fetched:data.__t||0}), t=Date.now(), id=auto;
       let sum={};
       try{sum=await get(`${league}/summary?event=${id}`)}catch{}
       d.c=e.competitions[0];d.sum=sum;
@@ -592,9 +594,10 @@ function behindNow(){
 }
 const lag=()=>bi?bi.s:(+$('delay').value||0), lag_=lag;
 function tick(){
-  bi=behindNow();
+  const nb=behindNow();
+  if(nb){if(!bi||nb.s!==bi.s||nb.exact!==bi.exact){bi=nb;saveClock()}}else if(!bi)bi=restoredBi;
   const wait=lag()*1000;
-  while(queue.length&&(own||Date.now()-queue[0].t>=wait)){feed=queue.shift().d;feed.at=Date.now()}
+  while(queue.length&&(own||Date.now()-queue[0].t>=wait)){feed=queue.shift().d;feed.at=feed.fetched?feed.fetched-srvOff+wait:Date.now()}
   autoPhase();refresh();if(REP)report();
   draw();extras();
 }
@@ -647,14 +650,27 @@ function roster(side){
 }
 // Ur og manuel score huskes på serveren, så en ny browserkilde ikke starter forfra
 function saveClock(){
+  lastTrans=Date.now();
   const k=own?{own:true,phase:S.phase,sec:S.sec,run:S.run,at:S.at+srvOff,kick:userKick?userKick+srvOff:0,h2:userH2?userH2+srvOff:0}:null;
-  fetch(`${API}?route=clock&t=${T}`,{method:'POST',body:JSON.stringify({clk:k,man:{hs:manHs,as:manAs,ev:manEv},n:seen})}).catch(()=>{});
+  fetch(`${API}?route=clock&t=${T}`,{method:'POST',body:JSON.stringify({clk:k,man:{hs:manHs,as:manAs,ev:manEv},bh:bi?{s:bi.s,exact:!!bi.exact}:null,n:seen})}).catch(()=>{});
 }
 function restoreClock(c){
   const k=c.clk;
+  if(c.bh)restoredBi=c.bh;
   if(k){own=!!k.own;Object.assign(S,{phase:k.phase,sec:k.sec,run:k.run,at:k.at-srvOff});userKick=k.kick?k.kick-srvOff:0;userH2=k.h2?k.h2-srvOff:0}
   if(c.man){manHs=c.man.hs||0;manAs=c.man.as||0;manEv=c.man.ev||[];S.hs=manHs;S.as=manAs}
   last=null;
+  document.body.classList.add('ready');
+}
+// Alle kilder følger serverens ur: afviger en kilde, rettes den ind
+function resyncClock(c){
+  const k=c.clk;
+  if(!own||!k||!k.own||Date.now()-lastTrans<4000)return;
+  const exp=k.run?k.sec+(Date.now()+srvOff-k.at)/1000:k.sec;
+  if(k.phase!==S.phase||Math.abs(exp-now())>1.5){
+    Object.assign(S,{phase:k.phase,sec:exp,run:k.run,at:Date.now()});
+    userKick=k.kick?k.kick-srvOff:0;userH2=k.h2?k.h2-srvOff:0;
+  }
 }
 // Tekst skal altid være indenfor feltet: skriften skrumper, til den passer
 const FITSEL='#hn,#an,#time,#ml,#phase,.xi h2 span,.xi p span,#whn,#wan,#wlg,#wnm,#wsb,#wsl,#ftm,#fhn,#fan,#shn,#san,#stm,#wat';
@@ -742,18 +758,21 @@ $('league').addEventListener('change',()=>{auto='';queue=[];poll()});
 $('match').onchange=()=>{auto=$('match').value;queue=[];last=null;poll()};
 document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>manual(b.dataset.a));
 document.ondblclick=e=>{if(!e.target.closest('button,select,input'))$('panel').classList.toggle('open')};
-poll();setInterval(poll,10000);setInterval(tick,250);setInterval(fitAll,400);document.fonts?.addEventListener?.('loadingdone',()=>fitGen++);
+poll();setInterval(poll,10000);setTimeout(()=>document.body.classList.add('ready'),4000);
+setInterval(tick,250);setInterval(fitAll,400);document.fonts?.addEventListener?.('loadingdone',()=>fitGen++);
 // Styring fra dashboardet
 let ver=-1, seen=-1;
 async function sync(){
   try{
-    const c=await (await fetch(`${API}?route=state&t=${T}`)).json();
+    const t0=Date.now(), c=await (await fetch(`${API}?route=state&t=${T}`)).json(), t1=Date.now();
+    offs.push(c.now-(t0+t1)/2);if(offs.length>7)offs.shift();
     $('delay').value=c.delay;$('pred1').value=c.pred;skips=new Set(c.skips||[]);evBuf=c.buf??5;applyCfg(c);
     const ao=c.auto!==false;if(ao!==autoOn){autoOn=ao;last=null}
-    if(c.v!==ver){ver=c.v;date=c.date;manHs=manAs=0;$('league').value=c.league;auto=c.match;queue=[];last=null;goals=[];hist=[];manEv=[];pending=null;feed=null;own=false;userKick=0;userH2=0;h2est=0;obs={};wall={};prevPhase='';S.phase='Før';S.sec=0;S.run=false;S.hs=S.as=0;
+    if(c.v!==ver){ver=c.v;date=c.date;manHs=manAs=0;$('league').value=c.league;auto=c.match;queue=[];last=null;goals=[];hist=[];manEv=[];pending=null;bi=null;restoredBi=null;feed=null;own=false;userKick=0;userH2=0;h2est=0;obs={};wall={};prevPhase='';S.phase='Før';S.sec=0;S.run=false;S.hs=S.as=0;
       Object.assign(S,{others:[],xh:[],xa:[],gh:[],ga:[],bh:[],ba:[],events:[]});poll()}
-    const off=c.now-Date.now();srvOff=off;if(!restored){restored=true;restoreClock(c)}
+    srvOff=[...offs].sort((a,b)=>a-b)[offs.length>>1];const off=srvOff;if(!restored){restored=true;restoreClock(c)}
     for(const [n,a,ts] of c.actions)if(n>seen&&seen>=0)manual(a,Math.min(Date.now(),ts-off));
+    resyncClock(c);
     seen=c.n;
     if(c.match2!==second.id){second={lg:c.league2,id:c.match2,e:null};poll2()}
   }catch{}

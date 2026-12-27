@@ -23,6 +23,7 @@ label{margin-right:12px;white-space:nowrap}
   <div><button data-a="h">Mål hjemme</button><button data-a="a">Mål ude</button><button data-a="undo">Fjern sidste mål</button><button data-a="test">Test GOAL</button></div>
   <div>Dit ur: <input id="clock" value="64:20" size="6"><button id="set">Sæt uret</button><button data-a="-60">−1 min.</button><button data-a="+60">+1 min.</button><button data-a="-5">−5 sek.</button><button data-a="+5">+5 sek.</button><button data-a="auto">Følg ESPN-uret</button></div>
   <p id="behind"><small>Tryk Kick off for at måle, hvor langt efter live din stream er.</small></p>
+  <p id="srvclk"><small></small></p>
   <p>Manuelt: <input type="number" id="delay" value="0" min="0" style="width:60px"> sek. bagud <small>(bruges kun, før kickoff er trykket)</small></p>
   <p>Mit bud <input id="pred" value="0 - 0" size="6"> <span id="now">Ingen kamp valgt.</span></p>
   <p>Vis: <label><input type="checkbox" class="vis" data-k="score" checked> Score</label><label><input type="checkbox" class="vis" data-k="lineups" checked> Lineups</label><label><input type="checkbox" class="vis" data-k="stats" checked> Statistik</label><label><input type="checkbox" class="vis" data-k="alerts" checked> Alerts</label><label><input type="checkbox" class="vis" data-k="pred" checked> Bud</label> <button id="showall">Vis alt</button> <button data-a="stats-pop">Vis stats nu</button></p>
@@ -201,6 +202,7 @@ async function syncState(){
     const st=await (await fetch(API+'?route=state',{headers:H})).json();
     document.querySelectorAll('.vis').forEach(c=>c.checked=(st.vis||{})[c.dataset.k]!==false);
     $('auto').checked=st.auto!==false;
+    $('srvclk').textContent=st.clk?'Uret er gemt på serveren, så nye browserkilder følger det.':'Intet ur er gemt på serveren endnu. Tryk Kick off eller Sæt uret. Kommer det ikke frem bagefter, er index.ts i Supabase ikke opdateret.';
   }catch{}
 }
 setInterval(syncState,5000);
