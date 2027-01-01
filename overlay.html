@@ -88,12 +88,12 @@ body[data-l="esp.1"] #bar,body[data-l="esp.1"] #mid{background:#10102c}
 #mt{display:flex;align-items:center;gap:8px}#bar #mt img{height:34px;margin:0;background:#fff;border-radius:4px}
 #bar .team{text-shadow:0 2px 6px #000}
 .only #bg,.only #title,.only #vs,.only .xi,.only #cam,.only #chat,.only #pred,.only #head{display:none}
-body[data-l="eng.1"] #head img,body[data-l="eng.1"] #bar #mt img{background:none;padding:0;border-radius:0;filter:brightness(0) invert(1)}
+body[data-lg="eng.1"] #head img,body[data-lg="eng.1"] #bar #mt img{background:none;padding:0;border-radius:0;filter:brightness(0) invert(1)}
 body[data-l="eng.1"] #head{text-transform:uppercase;letter-spacing:2px}
-body[data-l="eng.1"] #head img{height:84px}
-body[data-l="eng.1"] #bar #mt img{height:42px}
+body[data-lg="eng.1"] #head img{height:84px}
+body[data-lg="eng.1"] #bar #mt img{height:42px}
 body[data-l="eng.1"] #ml{text-transform:uppercase;font-style:italic;font-weight:800}
-body[data-l="esp.1"] #head img,body[data-l="esp.1"] #bar #mt img{background:none;padding:0}
+body[data-lg="esp.1"] #head img,body[data-lg="esp.1"] #bar #mt img{background:none;padding:0}
 #fx{position:absolute;left:445px;top:785px;width:1030px;height:120px;display:none;align-items:center;overflow:hidden;z-index:2}
 #fx.on{display:flex;animation:fxin .45s ease-out}
 @keyframes fxin{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
@@ -107,9 +107,9 @@ body[data-l="esp.1"] #head img,body[data-l="esp.1"] #bar #mt img{background:none
 body[data-l="fra.1"] #bg{background:linear-gradient(120deg,#05102e 35%,#0b2a6b 65%,#8fbf00)}
 #head{text-transform:uppercase;letter-spacing:2px}
 #ml{text-transform:uppercase;font-style:italic;font-weight:800}
-body[data-l="ger.1"] #head img{height:80px}
-body[data-l="ita.1"] #head img{height:108px}
-body[data-l="ita.1"] #bar #mt img{height:52px}
+body[data-lg="ger.1"] #head img{height:80px}
+body[data-lg="ita.1"] #head img{height:108px}
+body[data-lg="ita.1"] #bar #mt img{height:52px}
 #cam,#chat{border:2px solid #ffffffb0;border-radius:10px;box-shadow:0 0 10px #0006}
 #pred{position:absolute}#pred #other{display:block;position:absolute;inset:0;padding:8px;background:#0b0618;z-index:1}#pred #other[hidden]{display:none}
 #fcbox,#strip{position:absolute;left:40px;top:40px;display:none}
@@ -159,6 +159,11 @@ body.v-score #stage>*:not(#wscore),body.v-stats #stage>*:not(#wstats),body.v-ale
 #whn,#wan,#wlg,#wnm,#wsb,#wsl,#wat,#ftm,#fhn,#fan,#shn,#san,#stm{min-width:0;overflow:hidden;white-space:nowrap}
 #walert .tx{min-width:0}#fcbox em,#fcbox .r{min-width:0}#fcbox em{flex:1;overflow:hidden}
 body:not(.ready) #stage{visibility:hidden}
+#stage .xi p .cap{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#ffc94d;color:#111;font-size:15px;font-style:normal;font-weight:800;flex:none}
+#chat.tw{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;padding:8px;text-align:left;line-height:1.25;font-size:22px;color:inherit;background:#0009;overflow:hidden}
+.only #chat.tw{display:none}
+#chat .cm{word-break:break-word}#chat .em{height:1.3em;vertical-align:middle}
+body.v-chat #stage>*:not(#chat){display:none!important}
 </style>
 <div id="stage"><style id="dyn"></style><div id="bg"></div>
 <div id="head"><img id="ll" hidden alt=""><span id="ln"></span></div>
@@ -185,7 +190,6 @@ body:not(.ready) #stage{visibility:hidden}
   <option value="eng.1">Premier League</option><option value="den.1">Superligaen</option>
   <option value="uefa.champions">Champions League</option><option value="uefa.europa">Europa League</option>
   <option value="esp.1">La Liga</option><option value="ger.1">Bundesliga</option><option value="ita.1">Serie A</option><option value="fra.1">Ligue 1</option>
-  <option value="por.1">Primeira Liga</option><option value="usa.1">NBA</option>
  </select> Forsinkelse (sek.) <input id="delay" type="number" min="0" value="0"></div>
  <div><select id="match"></select></div>
  <div id="msg"></div><div>Mit bud <input id="pred1" value="0 - 0"></div>
@@ -202,7 +206,7 @@ body:not(.ready) #stage{visibility:hidden}
 const QS=new URLSearchParams(location.search), T=QS.get('t')||'', VIEW=QS.get('view')||'matchday', REP=QS.get('rep')==='1';
 document.body.classList.add('v-'+VIEW);
 const $=id=>document.getElementById(id);
-let autoOn=true, cfg={look:{},board:'tv',stats:'panel',bs:{}}, cfgKey='', manHs=0, manAs=0, evBuf=5, skips=new Set(), lastRep='', lastRepAt=0, bi=null, manEv=[], pending=null, popUntil=0, curAlert=null, srvOff=0, restored=false, fitGen=0, offs=[], lastTrans=0, restoredBi=null;
+let autoOn=true, cfg={look:{},board:'tv',stats:'panel',bs:{}}, cfgKey='', manHs=0, manAs=0, evBuf=5, skips=new Set(), lastRep='', lastRepAt=0, bi=null, manEv=[], pending=null, popUntil=0, curAlert=null, srvOff=0, restored=false, fitGen=0, offs=[], lastTrans=0, restoredBi=null, LG={name:'',theme:'',logo:''}, abOv={h:'',a:''}, themeOv='';
 const LIMIT={1:45,2:90,3:105,4:120};
 let S={home:'HJE',away:'UDE',hs:0,as:0,hc:'#888',ac:'#888',phase:'Før',sec:0,run:false,at:Date.now()};
 let date='', auto='', queue=[], last=null, goals=[], timer;
@@ -256,7 +260,7 @@ function details(d,c,sum,seenAt=()=>true){
     const roster=(sum.rosters||[]).find(r=>r.homeAway===side)?.roster||[];
     const on=p=>timed?inn.has(p.athlete.id):p.subbedIn===true||p.subbedIn?.didSub;
     const off=p=>timed?ude.has(p.athlete.id):p.subbedOut===true||p.subbedOut?.didSub;
-    const row=p=>({nr:p.jersey||'',name:p.athlete.shortName||p.athlete.displayName,mark:(marks[p.athlete.id]||'')+(on(p)?'🔄':'')});
+    const row=p=>({nr:p.jersey||'',name:p.athlete.shortName||p.athlete.displayName,mark:(marks[p.athlete.id]||'')+(on(p)?'🔄':''),cap:!!p.captain});
     d['x'+k]=roster.filter(p=>(p.starter||on(p))&&!off(p)).map(row);
     d['b'+k]=roster.filter(p=>!p.starter&&!on(p)).map(p=>p.athlete.shortName||p.athlete.displayName);
     d['g'+k]=goalLines;
@@ -273,7 +277,7 @@ function list(id,title,players,logo,color,bench){
   const h=el('h2');h.style.borderColor=color;
   if(logo){const i=el('img');i.src=logo;h.append(i)}
   h.append(el('span',title),el('small','XI'));
-  const rows=(players||[]).map(x=>{const p=el('p');p.append(el('b',x.nr),el('span',x.name),el('i',x.mark));return p});
+  const rows=(players||[]).map(x=>{const p=el('p');p.append(el('b',x.nr),...(x.cap?[el('em','C','cap')]:[]),el('span',x.name),el('i',x.mark));return p});
   if(!rows.length)rows.push(el('p','Lineup kommer snart'));
   if(bench?.length)rows.push(el('div','SUBS  '+bench.join(', '),'bench'));
   const key=JSON.stringify([title,logo,players,bench]);
@@ -282,8 +286,8 @@ function list(id,title,players,logo,color,bench){
 // Ligalogo uden tekst: løven (øverste del) for Premier League, kun det røde for La Liga
 const marks={};
 function emblem(url){
-  const lg=$('league').value;
-  if(!url||!['eng.1','esp.1','ger.1'].includes(lg))return url;
+  const lg=theme();
+  if(!url||!/espncdn\.com/.test(url)||!['eng.1','esp.1','ger.1'].includes(lg))return url;
   const key=lg+url;
   if(key in marks)return marks[key];
   marks[key]='';
@@ -324,13 +328,26 @@ function emblem(url){
 }
 // Kampstatistik: vises forsinket, så den ikke løber foran dit tv-billede
 let hist=[];
-const STATS={yellowCards:'GULE KORT',expectedGoals:'EXPECTED GOALS (xG)',possessionPct:'BOLDBESIDDELSE %',totalShots:'SKUD',shotsOnTarget:'SKUD PÅ MÅL',wonCorners:'HJØRNESPARK',foulsCommitted:'FRISPARK BEGÅET',offsides:'OFFSIDE',saves:'REDNINGER'};
-const SYN={possessionPct:['possessionpct','possession'],totalShots:['totalshots','shots','total shots'],shotsOnTarget:['shotsontarget','shots on target','shots on goal'],wonCorners:['woncorners','corner kicks','corners'],yellowCards:['yellowcards','yellow cards'],expectedGoals:['expectedgoals','expected goals','xg'],foulsCommitted:['foulscommitted','fouls'],offsides:['offsides'],saves:['saves']};
+const STATS={bigChancesCreated:'STORE CHANCER',accuratePasses:'PRÆCISE AFLEVERINGER',yellowCards:'GULE KORT',expectedGoals:'EXPECTED GOALS (xG)',possessionPct:'BOLDBESIDDELSE %',totalShots:'SKUD',shotsOnTarget:'SKUD PÅ MÅL',wonCorners:'HJØRNESPARK',foulsCommitted:'FRISPARK BEGÅET',offsides:'OFFSIDE',saves:'REDNINGER'};
+const SYN={bigChancesCreated:['bigchancescreated','big chances created','big chances'],accuratePasses:['accuratepasses','accurate passes'],possessionPct:['possessionpct','possession'],totalShots:['totalshots','shots','total shots'],shotsOnTarget:['shotsontarget','shots on target','shots on goal'],wonCorners:['woncorners','corner kicks','corners','corners won'],yellowCards:['yellowcards','yellow cards'],expectedGoals:['expectedgoals','expected goals','xg'],foulsCommitted:['foulscommitted','fouls'],offsides:['offsides'],saves:['saves']};
 const pickStat=(l,k)=>l.find(v=>SYN[k].includes(String(v.name).toLowerCase())||SYN[k].includes(String(v.label).toLowerCase()));
+// Finder statistik overalt under holdets boxscore, så felter som xG også tages med
+function collectStats(t){
+  const out=[],seen=new Set();
+  (function walk(o,d){
+    if(!o||typeof o!=='object'||d>4||seen.has(o))return;
+    seen.add(o);
+    if(Array.isArray(o)){o.forEach(x=>walk(x,d+1));return}
+    if((o.name||o.label)&&(o.displayValue!=null||o.value!=null))out.push({name:o.name,label:o.label,displayValue:o.displayValue!=null?o.displayValue:o.value});
+    for(const k in o){if(k!=='team'&&k!=='athlete')walk(o[k],d+1)}
+  })(t,0);
+  return out;
+}
+const statNames=()=>{const s=new Set();for(const t of feed?.sum?.boxscore?.teams||[])for(const x of collectStats(t))s.add(`${x.name||''} | ${x.label||''}`);return [...s].slice(0,80)};
 function stats(sum,c){
   const side=ha=>{
     const id=c.competitors.find(x=>x.homeAway===ha).team.id;
-    return (sum.boxscore?.teams||[]).find(t=>t.team?.id===id)?.statistics||[];
+    return collectStats((sum.boxscore?.teams||[]).find(t=>t.team?.id===id));
   };
   const h=side('home'), a=side('away');
   return Object.keys(STATS).flatMap(k=>{
@@ -391,7 +408,7 @@ function pump(){
   setTimeout(()=>{curAlert=null;box.classList.remove('on');setTimeout(()=>{alertBusy=false;pump()},450)},(cfg.al?.dur||7)*1000);
 }
 // Statistik-widget (view=stats)
-const WS=[['possessionPct','POSSESSION'],['totalShots','SHOTS'],['shotsOnTarget','SHOTS ON TARGET'],['wonCorners','CORNERS'],['yellowCards','YELLOW CARDS'],['expectedGoals','EXPECTED GOALS']];
+const WS=[['possessionPct','POSSESSION'],['totalShots','SHOTS'],['shotsOnTarget','SHOTS ON TARGET'],['bigChancesCreated','BIG CHANCES'],['wonCorners','CORNERS'],['yellowCards','YELLOW CARDS'],['expectedGoals','EXPECTED GOALS'],['accuratePasses','ACCURATE PASSES']];
 function statsNow(){
   const lagMs=lag_()*1000, old=hist.filter(x=>Date.now()-x.t>=lagMs).pop(), h=old||hist[0]||null;
   return h&&(!h.final||S.phase==='FT')?h.s:null;
@@ -422,7 +439,7 @@ function boards(){
 }
 // Udseende (font, outline, farver) og valg af scoreboard fra dashboardet
 function applyCfg(c){
-  const key=JSON.stringify([c.look,c.board,c.only,c.stats,c.bs,c.al,c.vis]);if(key===cfgKey)return;cfgKey=key;
+  const key=JSON.stringify([c.look,c.board,c.only,c.stats,c.bs,c.al,c.vis,c.bgv,c.bgdim,c.lay]);if(key===cfgKey)return;cfgKey=key;
   cfg={look:c.look||{},board:c.board||'tv',stats:c.stats||'panel',bs:c.bs||{},al:c.al||{},vis:c.vis||{}};
   const L=cfg.look, r=[`body{font-family:'${L.font||'Barlow Condensed'}','Arial Narrow',sans-serif}`];
   if(L.tx)r.push(`#stage{color:${L.tx}}`);
@@ -434,6 +451,7 @@ function applyCfg(c){
   if(L.bar)r.push(`#bar,#bar #mid,#fcbox,#strip .lg{background:${L.bar}!important}`);
   if(L.ac)r.push(`.xi b{color:${L.ac}}#goal{background:${L.ac}}#bar{border-left-color:${L.ac}!important;border-right-color:${L.ac}!important}#fcbox{border-right-color:${L.ac}}#htp h4{color:${L.ac}}`);
   if(L.b1&&L.b2)r.push(`#bg{background:linear-gradient(120deg,${L.b1},${L.b2})!important}`);
+  else if(L.b1||L.b2)r.push(`#bg{background:${L.b1||L.b2}!important}`);
   const B=cfg.bs;
   if(B.size&&B.size!==100){const k=B.size/100;r.push(`#bar,#fx,#fcbox,#strip{transform:scale(${k});transform-origin:0 0}#scorers{transform:scale(${k});transform-origin:0 -120px}#else{transform:scale(${k});transform-origin:0 -245px}`)}
   if(B.size&&B.size!==100){const k=B.size/100;r.push(`#wscore{transform:scale(${k});transform-origin:0 0}#wstats{transform:scale(${k});transform-origin:100% 0}#walert{transform-origin:0 100%}#walert.on{transform:scale(${k})}`)}
@@ -452,6 +470,16 @@ function applyCfg(c){
   if(V.stats===false)hide('#htp,#stats,#wstats');
   if(V.alerts===false)hide('#walert,#goal');
   if(V.pred===false)hide('#pred');
+  const Y=c.lay||{}, sl=(Y.sl||100)/100, kk=(Y.k||100)/100, cc=(Y.c||100)/100, pp=(Y.p||100)/100;
+  if(sl!==1||kk!==1||cc!==1||pp!==1){
+    const camW=1030*kk, camH=610*kk, camX=960-camW/2, camY=150, barTop=camY+camH+25, chW=370*cc, chH=240*cc, chL=1870-chW, chT=1030-chH;
+    r.push(`#bg{clip-path:path(evenodd,"M0 0H1920V1080H0Z M${camX} ${camY}h${camW}v${camH}h${-camW}Z M${chL} ${chT}h${chW}v${chH}h${-chW}Z")}`);
+    r.push(`#cam{left:${camX}px;top:${camY}px;width:${camW}px;height:${camH}px}`);
+    r.push(`#bar,#fx{left:${camX}px;top:${barTop}px;width:${camW}px}#scorers{left:${camX}px;top:${barTop+120}px;width:${camW}px}#else{left:${camX}px;top:${barTop+245}px;width:${camW}px}`);
+    r.push(`.xi{transform:scale(${sl})}#lh{transform-origin:0 0}#la{transform-origin:100% 0}`);
+    r.push(`#chat{left:${chL}px;top:${chT}px;width:${chW}px;height:${chH}px}#pred{transform:scale(${pp});transform-origin:0 100%}`);
+  }
+  if(c.bgv)r.push(`#bg{background:${c.bgdim?`linear-gradient(rgba(0,0,0,${c.bgdim/100}),rgba(0,0,0,${c.bgdim/100})),`:''}url("${API}?route=bg&t=${T}&v=${c.bgv}") center/cover no-repeat!important}`);
   $('dyn').textContent=r.join('\n');fitGen++;
   document.body.classList.toggle('board-fc',cfg.board==='fc');
   document.body.classList.toggle('board-uefa',cfg.board==='uefa');
@@ -465,8 +493,8 @@ function extras(){
   $('hn').style.background=`linear-gradient(90deg,${S.hc},transparent)`;
   $('an').style.background=`linear-gradient(270deg,${S.ac},transparent)`;
   pic('ml2',emblem(S.ll));
-  document.body.dataset.l=$('league').value;
-  $('ln').textContent=$('ml').textContent=$('league').selectedOptions[0].text;$('vs').textContent=S.home+' V '+S.away;const [a,b]=$('pred1').value.split('-');$('p1').textContent=(a||'0').trim();$('p2').textContent=(b||'0').trim();
+  document.body.dataset.l=theme();document.body.dataset.lg=/espncdn\.com/.test(S.ll||'')?theme():'';
+  $('ln').textContent=$('ml').textContent=LG.name;$('vs').textContent=S.home+' V '+S.away;const [a,b]=$('pred1').value.split('-');$('p1').textContent=(a||'0').trim();$('p2').textContent=(b||'0').trim();
   $('n1').textContent=S.home;$('n2').textContent=S.away;pic('i1',S.hl);pic('i2',S.al);
   pic('ll',emblem(S.ll));pic('hl',S.hl);pic('al',S.al);
   list('lh',S.home,S.xh,S.hl,S.hc,S.bh);list('la',S.away,S.xa,S.al,S.ac,S.ba);
@@ -497,6 +525,7 @@ let feed=null, own=false;
 function refresh(){
   if(!feed)return;
   const n=Object.assign({},feed), clock={phase:S.phase,sec:S.sec,run:S.run,at:S.at};
+  n.hc=tcolor(n.hl,n.hc);n.ac=tcolor(n.al,n.ac);if(abOv.h)n.home=abOv.h;if(abOv.a)n.away=abOv.a;
   if(own||!autoOn){
     const half={'1H':1,HT:1.5,'2H':2,'3ET':3,'4ET':4}[S.phase]||9, t=now();
     details(n,n.c,n.sum,autoOn?(min=>reached(min,half,t)):(()=>false));
@@ -515,6 +544,31 @@ function refresh(){
   }
   S=n;last=n;
 }
+const theme=()=>themeOv||LG.theme||'';
+// Holdfarve ud fra klubbens logo (hentes via serveren, så billedet må læses)
+const tcol={};
+function teamColor(url){
+  if(!url)return '';
+  if(url in tcol)return tcol[url];
+  tcol[url]='';
+  const im=new Image();im.crossOrigin='anonymous';
+  im.onload=()=>{
+    try{
+      const c=document.createElement('canvas');c.width=c.height=24;
+      const g=c.getContext('2d');g.drawImage(im,0,0,24,24);
+      const p=g.getImageData(0,0,24,24).data;let r=0,gg=0,b=0,n=0;
+      for(let i=0;i<p.length;i+=4){
+        const R=p[i],G=p[i+1],B=p[i+2],mx=Math.max(R,G,B),mn=Math.min(R,G,B);
+        if(p[i+3]<200||mx-mn<40||mx>235||mx<40)continue;
+        r+=R;gg+=G;b+=B;n++;
+      }
+      if(n)tcol[url]='#'+[r,gg,b].map(v=>Math.round(v/n).toString(16).padStart(2,'0')).join('');
+    }catch{}
+  };
+  im.src=`${API}?route=logo&t=${T}&u=${encodeURIComponent(url)}`;
+  return '';
+}
+const tcolor=(u,d)=>(d&&d!=='#888')?d:(teamColor(u)||d);
 function parse(e){
   const c=e.competitions[0], st=e.status, name=st.type.name;
   const h=c.competitors.find(x=>x.homeAway==='home'), a=c.competitors.find(x=>x.homeAway==='away');
@@ -537,10 +591,10 @@ async function get(path){
 // 2. kamp: vises på skift med dit bud
 let second={lg:'',id:'',e:null};
 async function poll2(){
-  const {lg,id}=second; if(!id)return;
+  const {id}=second; if(!id)return;
   try{
-    const e=((await get(`${lg}/scoreboard${date?'?dates='+date:''}`)).events||[]).find(x=>x.id===id);
-    if(second.id===id)second.e=e||null;
+    const data=await snap(id);
+    if(second.id===id){const e=data.event;e.leagueName=data.league?.name||'';second.e=e}
   }catch{}
 }
 function drawSecond(){
@@ -552,34 +606,27 @@ function drawSecond(){
     const x=c.find(v=>v.homeAway===ha);
     pic('oi'+n,x.team.logo);$('on'+n).textContent=x.team.abbreviation;$('os'+n).textContent=pre?'-':x.score;
   }
-  $('ot').textContent=$('league').querySelector(`[value="${second.lg}"]`)?.text||'';
+  $('ot').textContent=e.leagueName||'';
   $('oc').textContent=pre?new Date(e.date).toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'}):st.type.state==='post'?'SLUT':st.type.name==='STATUS_HALFTIME'?'PAUSE':st.displayClock;
 }
 setInterval(poll2,10000);
+async function snap(id){
+  const r=await fetch(`${API}?route=snap&t=${T}&id=${encodeURIComponent(id)}`);
+  if(!r.ok){let msg='fejl '+r.status;try{msg=(await r.json()).error||msg}catch{}throw msg}
+  const j=await r.json();j.__t=+r.headers.get('x-fetched')||0;return j;
+}
 async function poll(){
-  const league=$('league').value;
+  const id=auto;if(!id)return;
   try{
-    const data=await get(`${league}/scoreboard${date?'?dates='+date:''}`), events=data.events||[];
-    const ll=((league!=='eng.1'&&data.leagues?.[0]?.logos?.find(x=>x.rel?.includes('dark')))||data.leagues?.[0]?.logos?.[0])?.href;
-    if(league!==$('league').value)return;
-    const sel=$('match');
-    sel.replaceChildren(new Option(events.length?'Vælg kamp':'Ingen kampe lige nu',''),
-      ...events.map(e=>new Option(e.name,e.id)));
-    sel.value=auto;
-    const e=events.find(x=>x.id===auto);
-    if(e){
-      const d=Object.assign(parse(e),{ll,fetched:data.__t||0}), t=Date.now(), id=auto;
-      let sum={};
-      try{sum=await get(`${league}/summary?event=${id}`)}catch{}
-      d.c=e.competitions[0];d.sum=sum;
-      d.others=events.filter(x=>x.id!==id&&x.status.type.state!=='pre').map(x=>{
-        const c=x.competitions[0].competitors, h=c.find(v=>v.homeAway==='home'), a=c.find(v=>v.homeAway==='away');
-        return `${h.team.shortDisplayName}  ${h.score}-${a.score}  ${a.team.shortDisplayName}  ${x.status.type.state==='post'?'FT':x.status.displayClock}`;
-      });
-      if(id===auto){note(d,Date.now());hist=[...hist.slice(-60),{t:Date.now(),s:stats(sum,d.c),final:d.phase==='FT'}];queue.push({t,d})}
-    }
-    $('msg').textContent=auto?'Følger kampen automatisk.':'';
-  }catch(err){ $('msg').textContent='Kunne ikke hente data ('+(err.message||err)+'). Brug de manuelle knapper.'; }
+    const data=await snap(id);
+    if(id!==auto)return;
+    const e=data.event, sum=data.summary||{}, t=Date.now();
+    if(data.league)LG={name:data.league.name||'',theme:data.league.theme||'',logo:data.league.logo||''};
+    const d=Object.assign(parse(e),{ll:LG.logo,fetched:data.__t||0});
+    d.c=e.competitions[0];d.sum=sum;d.others=data.others||[];d.plan=data.plan||'';
+    note(d,Date.now());hist=[...hist.slice(-60),{t:Date.now(),s:stats(sum,d.c),final:d.phase==='FT'}];queue.push({t,d});
+    $('msg').textContent=data.plan==='free'&&d.phase!=='FT'?'Live-data kræver PitchAPI Pro.':'Følger kampen automatisk.';
+  }catch(err){ $('msg').textContent='Kunne ikke hente data ('+(err.message||err)+').'; }
 }
 // Hvor mange sekunder din stream er bagud: kickoff-tryk minus kickoff i ESPN's data
 function behindNow(){
@@ -596,7 +643,7 @@ function behindNow(){
 const lag=()=>bi?bi.s:(+$('delay').value||0), lag_=lag;
 function tick(){
   const nb=behindNow();
-  if(nb){if(!bi||nb.s!==bi.s||nb.exact!==bi.exact){bi=nb;saveClock()}}else if(!bi)bi=restoredBi;
+  if(nb){if(!bi||Math.abs(nb.s-bi.s)>=2||nb.exact!==bi.exact){bi=nb;saveClock()}}else if(!bi)bi=restoredBi;
   const wait=lag()*1000;
   while(queue.length&&(own||Date.now()-queue[0].t>=wait)){feed=queue.shift().d;feed.at=feed.fetched?feed.fetched-srvOff+wait:Date.now()}
   autoPhase();refresh();if(REP)report();
@@ -631,7 +678,7 @@ function report(){
   const all={};details(all,feed.c,feed.sum,()=>true);
   const half=halfNow(), t=now();
   const list=all.events.map(e=>({k:e.key,x:e.text,m:e.m||'',t:secs(e.m),i:e.i||'',s:e.side||'',d:own&&autoOn?reached(e.m,half,t):false})).sort((a,b)=>a.t-b.t);
-  const body=JSON.stringify({events:list,behind:bi?bi.s:null,exact:!!bi?.exact,lineup:{h:roster('h'),a:roster('a')}});
+  const body=JSON.stringify({statnames:statNames(),teams:{h:feed.home,a:feed.away},plan:feed.plan||'',fin:feed.phase==='FT',events:list,behind:bi?bi.s:null,exact:!!bi?.exact,lineup:{h:roster('h'),a:roster('a')}});
   if(body===lastRep)return;
   lastRep=body;lastRepAt=Date.now();
   fetch(`${API}?route=report&t=${T}`,{method:'POST',body}).catch(()=>{});
@@ -674,6 +721,44 @@ function resyncClock(c){
   }
 }
 // Tekst skal altid være indenfor feltet: skriften skrumper, til den passer
+// Twitch-chat: læses anonymt og vises inde i chatfeltet
+let twc={ch:'',ws:null};
+function twConnect(ch){
+  if(twc.ws){try{twc.ws.onclose=null;twc.ws.close()}catch{}twc.ws=null}
+  twc.ch=ch;$('chat').replaceChildren();
+  if(!ch)return;
+  const ws=new WebSocket('wss://irc-ws.chat.twitch.tv:443');twc.ws=ws;
+  ws.onopen=()=>{ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');ws.send('PASS SCHMOOPIIE');ws.send('NICK justinfan'+(10000+Math.floor(Math.random()*80000)));ws.send('JOIN #'+ch.toLowerCase())};
+  ws.onmessage=ev=>{
+    for(const line of String(ev.data).split('\r\n')){
+      if(line.startsWith('PING')){ws.send('PONG :tmi.twitch.tv');continue}
+      const m=line.match(/^@(\S+) :[^!]+![^ ]+ PRIVMSG #\S+ :(.*)$/);
+      if(m)twAdd(m[1],m[2]);
+    }
+  };
+  ws.onclose=()=>{if(twc.ch===ch)setTimeout(()=>{if(twc.ch===ch)twConnect(ch)},5000)};
+}
+function twAdd(tagStr,text){
+  const tags={};for(const x of tagStr.split(';')){const i=x.indexOf('=');tags[x.slice(0,i)]=x.slice(i+1)}
+  if(text.startsWith('\u0001ACTION '))text=text.slice(8,-1);
+  const chars=[...text], marks=[];
+  for(const part of (tags.emotes||'').split('/').filter(Boolean)){
+    const [id,ranges]=part.split(':');if(!/^\w+$/.test(id))continue;
+    for(const r of ranges.split(',')){const [a,b]=r.split('-').map(Number);marks.push({a,b,id})}
+  }
+  marks.sort((x,y)=>x.a-y.a);
+  const row=document.createElement('div');row.className='cm';
+  const n=document.createElement('b');n.textContent=tags['display-name']||'';n.style.color=/^#[0-9a-fA-F]{6}$/.test(tags.color)?tags.color:'#ffc94d';
+  row.append(n,document.createTextNode(': '));
+  let pos=0;
+  for(const m of marks){
+    if(m.a>pos)row.append(document.createTextNode(chars.slice(pos,m.a).join('')));
+    const im=document.createElement('img');im.className='em';im.src=`https://static-cdn.jtvnw.net/emoticons/v2/${m.id}/default/dark/1.0`;row.append(im);pos=m.b+1;
+  }
+  row.append(document.createTextNode(chars.slice(pos).join('')));
+  const box=$('chat');box.append(row);
+  while(box.children.length>14)box.firstChild.remove();
+}
 const FITSEL='#hn,#an,#time,#ml,#phase,.xi h2 span,.xi p span,#whn,#wan,#wlg,#wnm,#wsb,#wsl,#ftm,#fhn,#fan,#shn,#san,#stm,#wat';
 function fitAll(){
   document.querySelectorAll(FITSEL).forEach(e=>{
@@ -767,7 +852,7 @@ async function sync(){
   try{
     const t0=Date.now(), c=await (await fetch(`${API}?route=state&t=${T}`)).json(), t1=Date.now();
     offs.push(c.now-(t0+t1)/2);if(offs.length>7)offs.shift();
-    $('delay').value=c.delay;$('pred1').value=c.pred;skips=new Set(c.skips||[]);evBuf=c.buf??5;applyCfg(c);
+    $('delay').value=c.delay;$('pred1').value=c.pred;abOv={h:String(c.abh||'').slice(0,5),a:String(c.aba||'').slice(0,5)};themeOv=c.lt||'';if((c.tw||'')!==twc.ch)twConnect(c.tw||'');$('chat').classList.toggle('tw',!!c.tw);skips=new Set(c.skips||[]);evBuf=c.buf??5;applyCfg(c);
     const ao=c.auto!==false;if(ao!==autoOn){autoOn=ao;last=null}
     if(c.v!==ver){ver=c.v;date=c.date;manHs=manAs=0;$('league').value=c.league;auto=c.match;queue=[];last=null;goals=[];hist=[];manEv=[];pending=null;bi=null;restoredBi=null;feed=null;own=false;userKick=0;userH2=0;h2est=0;obs={};wall={};prevPhase='';S.phase='Før';S.sec=0;S.run=false;S.hs=S.as=0;
       Object.assign(S,{others:[],xh:[],xa:[],gh:[],ga:[],bh:[],ba:[],events:[]});poll()}

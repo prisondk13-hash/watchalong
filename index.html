@@ -33,17 +33,21 @@ label{margin-right:12px;white-space:nowrap}
 
 <section id="t-auto" class="on">
  <div id="a-list">
-  <input type="date" id="date"> <button id="find">Find kampe</button> <input id="q" placeholder="Søg på et hold, fx Madrid">
+  Datakilde <select id="src"><option value="espn">ESPN (gratis)</option><option value="pitch">PitchAPI (nøgle)</option></select> <input type="date" id="date"> <button id="find">Find kampe</button> <input id="q" placeholder="Søg på et hold, fx Madrid">
   <div id="list"></div>
  </div>
  <div id="a-match" hidden>
   <button id="change">← Skift kamp</button>
   <h3 id="mname" style="font-size:20px;color:#fff"></h3>
   <p id="behind2"></p>
+  <p id="planinfo" style="color:#ffc94d"></p>
+  <p>Holdkoder <input id="abh" size="5" maxlength="5"> <input id="aba" size="5" maxlength="5"> <small>(tom = automatisk)</small>
+  Liga-tema <select id="lt"><option value="">Automatisk</option><option value="eng.1">Premier League</option><option value="esp.1">La Liga</option><option value="ger.1">Bundesliga</option><option value="ita.1">Serie A</option><option value="fra.1">Ligue 1</option><option value="den.1">Superligaen</option><option value="uefa.champions">Champions League</option><option value="uefa.europa">Europa League</option></select></p>
   <p><label><input type="checkbox" id="auto" checked> Vis hændelser af sig selv ved slutningen af deres minut</label></p>
   <p>Vent <input type="number" id="buf" value="5" min="0" max="60" style="width:55px"> sek. efter minuttets slutning <small>(så noget ikke vises for tidligt)</small></p>
   <small>Tryk "Vis nu" for at vise en hændelse med det samme, eller "Spring over" for at skjule den. Tryk kickoff, før uret kører.</small>
   <div id="events"><small>Venter på hændelser …</small></div>
+  <details><summary>Fundne statistikfelter (til fejlsøgning)</summary><pre id="statnames" style="white-space:pre-wrap;font-size:12px"></pre></details>
  </div>
 </section>
 
@@ -85,6 +89,13 @@ label{margin-right:12px;white-space:nowrap}
  <p>Scoretal <input type="color" id="nc" value="#ffffff"> Ur <select id="cf"><option value="mmss">66:07</option><option value="min">67'</option></select></p>
  <p id="bsw"></p>
  <p>Pausestatistik <select id="stsel"><option value="panel">Panel i pausen</option><option value="strip">Linje under scoren</option><option value="off">Fra</option></select></p>
+ <h3>Størrelser</h3>
+ <p><small>Mindre lineups giver plads til et større kamera.</small></p><p id="laysl"></p>
+ <h3>Twitch-chat</h3>
+ <p>Kanal <input id="twch" placeholder="dit_kanalnavn"> <small>Tom = ingen chat. Chatten vises i chatfeltet i Matchday, eller som egen kilde (se OBS).</small></p>
+ <h3>Egen baggrund</h3>
+ <p><input type="file" id="bgfile" accept="image/*"> <button id="bgdel">Fjern baggrund</button> <span id="bgmsg"></span></p>
+ <p>Gør mørkere <input type="range" id="bgdim" min="0" max="80" value="0"> <span id="bgdimv">0%</span> <small>Baggrunden bruges i Matchday-visningen. Et 16:9-billede ser bedst ud.</small></p>
  <h3>Skrift og farver</h3>
  <p>Skrifttype <select id="font"></select> <label><input type="checkbox" id="ol"> Outline</label> <input type="color" id="oc" value="#000000"> tykkelse <input type="number" id="ow" min="1" max="6" value="2" style="width:50px"></p>
  <p id="cols"></p><button id="resetlook">Nulstil udseende og scoreboard</button>
@@ -92,9 +103,9 @@ label{margin-right:12px;white-space:nowrap}
 
 <script>
 const $=id=>document.getElementById(id), CODE=localStorage.getItem('code')||prompt('Skriv din adgangskode')||'', H={'x-code':CODE};
-const LIGA={'eng.1':'Premier League','esp.1':'La Liga','den.1':'Superligaen','ger.1':'Bundesliga','ita.1':'Serie A','fra.1':'Ligue 1','uefa.champions':'Champions League','uefa.europa':'Europa League','por.1':'Primeira Liga','use.1':'NBA'};
+const LIGA={'eng.1':'Premier League','esp.1':'La Liga','den.1':'Superligaen','ger.1':'Bundesliga','ita.1':'Serie A','fra.1':'Ligue 1','uefa.champions':'Champions League','uefa.europa':'Europa League'};
 const FONTS=['Barlow Condensed','Oswald','Bebas Neue','Anton','Teko','Rajdhani','Montserrat','Roboto Condensed'];
-const COL=[['tx','Tekst'],['bar','Scorebjælke'],['ac','Accent'],['b1','Baggrund 1'],['b2','Baggrund 2']];
+const COL=[['tx','Tekst'],['bar','Scorebjælke'],['ac','Accent'],['b1','Baggrund (1)'],['b2','Baggrund (2, valgfri)']];
 const FLAGS=[['crests','Klublogoer'],['scorers','Målscorere under scoren'],['clock','Ur'],['goalfx','GOAL-animation'],['popup','Pop-up ved hændelser'],['badge','Ligalogo']];
 let LU={h:[],a:[]},padSide='h',assisting=null,AL={},matches=[],Q=[],L={},BS={},SK=new Set(),CUR=null,TOKEN='',HOOK='',ST={};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text??'';if(cls)e.className=cls;return e};
@@ -113,6 +124,7 @@ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>post({action:b.da
 $('set').onclick=()=>post({action:'set:'+$('clock').value});
 $('delay').onchange=()=>post({delay:+$('delay').value});$('pred').onchange=()=>post({pred:$('pred').value});
 $('auto').onchange=()=>post({auto:$('auto').checked});$('buf').onchange=()=>post({buf:+$('buf').value});
+$('abh').onchange=()=>post({abh:$('abh').value.toUpperCase()});$('aba').onchange=()=>post({aba:$('aba').value.toUpperCase()});$('lt').onchange=()=>post({lt:$('lt').value});
 
 // Kampe
 function showMatch(){$('a-list').hidden=true;$('a-match').hidden=false;$('mname').textContent=CUR?.name||'Valgt kamp'}
@@ -121,14 +133,18 @@ function pick(m,date){
   CUR={league:m.league,id:m.id,name:m.name,date};SK.clear();
   post({league:m.league,match:m.id,date,mname:m.name});$('now').textContent='Viser: '+m.name;showMatch();
 }
+const BIG=['premier league','laliga','la liga','bundesliga','serie a','ligue 1','superliga','champions league','europa league'];
+const rank=n=>{const x=n.toLowerCase(),i=BIG.findIndex(b=>x===b||x.endsWith(' '+b));return i<0?99:i};
 function show(){
-  const hits=matches.filter(m=>m.name.toLowerCase().includes($('q').value.toLowerCase())),out=[];
-  for(const lg in LIGA){
-    const g=hits.filter(m=>m.league===lg);if(!g.length)continue;
-    out.push(el('h3',LIGA[lg]));
-    for(const m of g){
+  const hits=matches.filter(m=>m.name.toLowerCase().includes($('q').value.toLowerCase())||(m.leagueName||'').toLowerCase().includes($('q').value.toLowerCase()));
+  const groups=new Map();
+  for(const m of hits){const k=m.leagueName||'Andet';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(m)}
+  const out=[];
+  for(const n of [...groups.keys()].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b))){
+    out.push(el('h3',n));
+    for(const m of groups.get(n).sort((a,b)=>String(a.start).localeCompare(String(b.start)))){
       const time=new Date(m.start).toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'}),date=ymd();
-      const b=el('button',time+'  '+m.name),two=el('button','+ 2. kamp'),q=el('button','+ kø'),row=el('div','','row');
+      const b=el('button',time+'  '+m.name+(m.sh!=null?`  (${m.sh}-${m.sa})`:'')),two=el('button','+ 2. kamp'),q=el('button','+ kø'),row=el('div','','row');
       b.onclick=()=>pick(m,date);
       two.onclick=()=>{post({league2:m.league,match2:m.id})};
       q.onclick=()=>{Q.push({league:m.league,id:m.id,name:m.name,date});saveQ()};
@@ -145,7 +161,7 @@ async function find(){
     if(r.errors.length)$('list').append(el('small','Fejl: '+r.errors.join(' | ')));
   }catch{$('list').textContent='Kan ikke få fat i serveren.'}
 }
-$('find').onclick=find;$('q').oninput=show;
+$('find').onclick=find;$('src').onchange=()=>post({src:$('src').value}).then(find);$('q').oninput=show;
 
 // Hændelser (leveres af overlayet i forhåndsvisningen)
 function showBehind(r){
@@ -157,6 +173,9 @@ async function events(){
   try{
     const r=await (await fetch(API+'?route=report',{headers:H})).json(), buf=+$('buf').value||0;
     showBehind(r);
+    $('statnames').textContent=(r.statnames||[]).join('\n');
+    if(r.teams){$('abh').placeholder=r.teams.h||'';$('aba').placeholder=r.teams.a||''}
+    $('planinfo').textContent=(r.plan==='free'&&!r.fin&&CUR)?'Live-data (mål, ur og statistik under kampen) kræver PitchAPI Pro. En gratis nøgle giver lineups før kampen og afsluttede kampe.':'';
     const lk=JSON.stringify(r.lineup||{});if(lk!==JSON.stringify(LU)){LU=r.lineup||{h:[],a:[]};renderPad();renderHooks()}
     if(!$('t-auto').classList.contains('on'))return;
     const rows=(r.events||[]).map(e=>{
@@ -237,7 +256,35 @@ $('size').oninput=()=>{$('sizev').textContent=$('size').value+'%'};
 $('size').onchange=()=>{BS.size=+$('size').value;saveBS()};
 $('nc').oninput=()=>{BS.nc=$('nc').value;saveBS()};$('cf').onchange=()=>{BS.cf=$('cf').value;saveBS()};
 $('board').onchange=()=>post({board:$('board').value});$('stsel').onchange=()=>post({stats:$('stsel').value});
-$('resetlook').onclick=()=>{L={};BS={};fillLook();saveLook();saveBS()};
+// Størrelser
+let LAY={};
+const LAYS=[['sl','Lineups'],['k','Kamera'],['c','Chat'],['p','Bud-boks']];
+for(const [k,n] of LAYS){
+  const lab=el('label',n+' '),i=document.createElement('input'),v=el('span','100%');
+  i.type='range';i.min=40;i.max=150;i.value=100;i.id='l_'+k;
+  i.oninput=()=>{v.textContent=i.value+'%'};
+  i.onchange=()=>{if(+i.value===100)delete LAY[k];else LAY[k]=+i.value;post({lay:LAY})};
+  v.id='lv_'+k;lab.append(i,' ',v);$('laysl').append(lab,document.createElement('br'));
+}
+function fillLay(){for(const [k] of LAYS){$('l_'+k).value=LAY[k]||100;$('lv_'+k).textContent=$('l_'+k).value+'%'}}
+$('twch').onchange=()=>post({tw:$('twch').value.trim()});
+// Egen baggrund: billedet gøres mindre i browseren (maks. 1920 bredt), før det sendes
+$('bgfile').onchange=async()=>{
+  const f=$('bgfile').files[0];if(!f)return;
+  $('bgmsg').textContent='Uploader …';
+  try{
+    const im=await createImageBitmap(f),k=Math.min(1,1920/im.width),c=document.createElement('canvas');
+    c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    let q=0.88,data=c.toDataURL('image/jpeg',q);
+    while(data.length>2_800_000&&q>0.4){q-=0.1;data=c.toDataURL('image/jpeg',q)}
+    const r=await fetch(API+'?route=upload-bg',{method:'POST',headers:{'Content-Type':'application/json',...H},body:JSON.stringify({data})});
+    $('bgmsg').textContent=r.ok?'Baggrunden er gemt. Den vises i løbet af et par sekunder.':'Kunne ikke gemme: '+((await r.json()).error||r.status);
+  }catch{$('bgmsg').textContent='Kunne ikke læse billedet.'}
+};
+$('bgdel').onclick=async()=>{await fetch(API+'?route=upload-bg',{method:'POST',headers:{'Content-Type':'application/json',...H},body:JSON.stringify({remove:true})});$('bgmsg').textContent='Baggrunden er fjernet.'};
+$('bgdim').oninput=()=>{$('bgdimv').textContent=$('bgdim').value+'%'};
+$('bgdim').onchange=()=>post({bgdim:+$('bgdim').value});
+$('resetlook').onclick=()=>{L={};BS={};LAY={};fillLook();fillLay();saveLook();saveBS();post({lay:{}})};
 function fillLook(){
   $('font').value=L.font||FONTS[0];$('ol').checked=!!L.ol;$('oc').value=L.oc||'#000000';$('ow').value=L.ow||2;
   for(const [k] of COL)$('c_'+k).value=L[k]||'#888888';
@@ -273,13 +320,13 @@ function links(){
   const base=v=>new URL('overlay.html?t='+TOKEN+'&view='+v,location.href).href;
   $('obs').replaceChildren(copyRow('Matchday: lineups, scoreboard, webcam- og chatfelt og baggrund',base('matchday')),
     copyRow('Kun scoreboard (gennemsigtig)',base('scoreboard')),copyRow('Kun lineups (gennemsigtig)',base('lineups')),
-    copyRow('Widget: stilling (øverst til venstre)',base('score')),copyRow('Widget: statistik (øverst til højre)',base('stats')),copyRow('Widget: alerts (nederst til venstre)',base('alerts')));
+    copyRow('Widget: stilling (øverst til venstre)',base('score')),copyRow('Widget: statistik (øverst til højre)',base('stats')),copyRow('Widget: alerts (nederst til venstre)',base('alerts')),copyRow('Kun Twitch-chat (gennemsigtig)',base('chat')));
   renderHooks();
 }
 async function load(){
   ST=await (await fetch(API+'?route=state',{headers:H})).json();
   $('auto').checked=ST.auto!==false;$('buf').value=ST.buf??5;$('board').value=ST.board||'tv';$('stsel').value=ST.stats||'panel';
-  $('delay').value=ST.delay||0;$('pred').value=ST.pred||'0 - 0';L=ST.look||{};BS=ST.bs||{};Q=ST.queue||[];SK=new Set(ST.skips||[]);
+  $('delay').value=ST.delay||0;$('bgdim').value=ST.bgdim||0;$('bgdimv').textContent=($('bgdim').value)+'%';$('src').value=ST.src||'espn';$('twch').value=ST.tw||'';LAY=ST.lay||{};fillLay();$('abh').value=ST.abh||'';$('aba').value=ST.aba||'';$('lt').value=ST.lt||'';$('pred').value=ST.pred||'0 - 0';L=ST.look||{};BS=ST.bs||{};Q=ST.queue||[];SK=new Set(ST.skips||[]);
   if(ST.match){CUR={league:ST.league,id:ST.match,name:ST.mname||'Valgt kamp',date:ST.date};$('now').textContent='Viser: '+CUR.name;showMatch()}
   AL=ST.al||{};$('aldur').value=AL.dur||7;for(const [k] of ALF)$('a_'+k).checked=AL[k]!==false;
   fillLook();renderQ();
